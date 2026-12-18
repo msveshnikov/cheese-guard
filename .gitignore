@@ -1,0 +1,5 @@
+.godot/
+build/
+autotest.log
+*.blend1
+/android/

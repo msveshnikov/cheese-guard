@@ -1,0 +1,16 @@
+[Unit]
+Description=Cheese Guard leaderboards and achievements
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/cheese-server
+Environment=PORT=8095
+Environment=HOST=127.0.0.1
+Environment=NODE_NO_WARNINGS=1
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -7,3 +7,6 @@
 - UI is built in code (`scripts/hud.gd`); all text goes through `Game.t()` with EN + RU.
 - After every change: `--autotest`, look at `renders/game/*.png`, then commit, export Windows/Web/Android
   and deploy to `/var/www/maxims/cheese/` (this server serves https://maxims.top/).
+- Online: `scripts/net.gd` talks to `server/server.js` (service `cheese-server`, https://maxims.top/cheese-api/).
+  Autotests are offline unless `--net`; never point tests at the real server (use a local copy, see README).
+- Android export needs `android/build` (gitignored): run `tools/setup_android_build.sh` (see README "Android with ads").

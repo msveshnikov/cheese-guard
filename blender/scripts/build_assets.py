@@ -381,27 +381,138 @@ def build_kitchen():
             l[rg.uv].uv = (0.5 + co.x / (TABLE_RX * 2.9), 0.5 + co.y / (TABLE_RY * 3.2))
     rg.paint(rf, (1, 1, 1))
     rg.obj("rug", [G.mat("rug", tex="rug.png", rough=0.95)], parent=root, smooth=False)
-    # chairs at the far side and the ends
-    ch = G.Part()
-    cf = set()
-    for (cx, cy, rz) in ((-8.9, 1.2, 1.35), (8.9, 0.8, -1.35), (-3.0, 6.6, 0.1), (3.2, 6.6, -0.1)):
-        Rz = Matrix.Rotation(rz, 3, "Z")
-        def P(x, y, z, Rz=Rz, cx=cx, cy=cy):
-            return Rz @ Vector((x, y, z)) + Vector((cx, cy, 0))
-        seat_z = FLOOR_Z + 1.9
-        for (lx, ly) in ((-0.9, -0.9), (0.9, -0.9), (-0.9, 0.9), (0.9, 0.9)):
-            cf |= ch.cyl(P(lx, ly, FLOOR_Z), P(lx, ly, seat_z), 0.1, 0.12, (1, 1, 1), segs=10)
-        cf |= ch.cyl(P(0, 0, seat_z), P(0, 0, seat_z + 0.18), 1.15, 1.15, (1, 1, 1), segs=28)
-        for lx in (-0.8, 0.8):
-            cf |= ch.cyl(P(lx, 0.95, seat_z), P(lx, 1.0, seat_z + 2.6), 0.08, 0.08, (1, 1, 1), segs=8)
-        for zz in (seat_z + 1.4, seat_z + 2.5):
-            cf |= ch.cyl(P(-0.85, 1.0, zz), P(0.85, 1.0, zz), 0.12, 0.12, (1, 1, 1), segs=8)
-    ch.box_uv(cf, 2.0)
-    ch.obj("chairs", [G.mat("wood", tex="wood.png", rough=0.45)], parent=root, sharp_angle=45)
+    build_chairs(root)
+    build_decor(root)
     build_cat(root, (-9.6, -4.2), 0.5)
     build_plant(root, (9.6, -4.6))
     return root
 
+
+
+CHAIRS = ((-8.9, 1.2, 1.35, (0.85, 0.25, 0.22)), (8.9, 0.8, -1.35, (0.95, 0.68, 0.15)),
+          (-3.0, 6.6, 0.1, (0.25, 0.55, 0.75)), (3.2, 6.6, -0.1, (0.4, 0.65, 0.3)))
+
+
+def build_chairs(root):
+    """Windsor chairs: turned splayed legs with stretchers, a dished seat, a bent crest rail over five
+    spindles, and a tied seat cushion in a different colour on every chair."""
+    ch = G.Part()       # wood
+    cu = G.Part()       # cushions (vertex colours)
+    wood = []
+    for (cx, cy, rz, col) in CHAIRS:
+        Rz = Matrix.Rotation(rz, 3, "Z")
+
+        def P(x, y, z, Rz=Rz, cx=cx, cy=cy):
+            return Rz @ Vector((x, y, z)) + Vector((cx, cy, 0))
+        seat_z = FLOOR_Z + 1.85
+        # turned legs: a stack of cones (bead, waist, bead, taper), splayed outwards
+        prof = [(0.0, 0.1), (0.18, 0.13), (0.3, 0.09), (0.42, 0.14), (0.55, 0.1), (0.85, 0.12), (1.0, 0.085)]
+        for (lx, ly) in ((-0.78, -0.72), (0.78, -0.72), (-0.72, 0.72), (0.72, 0.72)):
+            top = P(lx, ly, seat_z - 0.02)
+            bot = P(lx * 1.22, ly * 1.22, FLOOR_Z)
+            for i in range(len(prof) - 1):
+                t0, r0 = prof[i]
+                t1, r1 = prof[i + 1]
+                wood += ch.cyl(bot.lerp(top, t0), bot.lerp(top, t1), r0, r1, (1, 1, 1), segs=12, caps=(i == 0))
+        # H stretcher
+        z = FLOOR_Z + 0.75
+        for sx in (-1, 1):
+            wood += ch.cyl(P(sx * 0.92, -0.86, z), P(sx * 0.88, 0.86, z), 0.06, 0.06, (1, 1, 1), segs=8)
+        wood += ch.cyl(P(-0.9, 0, z), P(0.9, 0, z), 0.065, 0.065, (1, 1, 1), segs=8)
+        # dished seat: a rounded slab
+        seat = [(0.0, seat_z), (1.02, seat_z), (1.12, seat_z + 0.06), (1.12, seat_z + 0.16), (1.05, seat_z + 0.22),
+                (0.0, seat_z + 0.2)]
+        sf = ch.lathe(seat, (1, 1, 1), center=P(0, 0, 0), segs=36)
+        wood += sf
+        # back: two posts, five spindles, a bent crest rail
+        crest_z = seat_z + 2.55
+        arc = [P(1.05 * math.sin(t), 1.0 + 0.25 * math.cos(t), crest_z + 0.08 * math.cos(t)) for t in
+               [math.radians(-70 + 140 * k / 12) for k in range(13)]]
+        wood += ch.tube(arc, [0.13] * 13, (1, 1, 1), segs=10)
+        for k in range(7):
+            t = math.radians(-60 + 120 * k / 6)
+            x = 0.98 * math.sin(t)
+            yb = 0.78 + 0.12 * math.cos(t)
+            yt = 1.0 + 0.25 * math.cos(t)
+            r = 0.09 if k in (0, 6) else 0.05
+            wood += ch.cyl(P(x * 0.9, yb, seat_z + 0.15), P(x, yt, crest_z), r, r * 0.8, (1, 1, 1), segs=8)
+        # tied cushion with a piped edge
+        cc = P(0, -0.05, seat_z + 0.3)
+
+        def cushion_col(co, n, col=col, cc=cc):
+            k = math.sin((co.x - cc.x) * 9) * math.sin((co.y - cc.y) * 9)
+            return tuple(c * (0.82 if k > 0.25 else 1.0) for c in col)
+        cu.sphere(cc, (1.0, 0.95, 0.17), cushion_col, segs=(28, 10), rot=(0, 0, rz))
+        for sx in (-1, 1):
+            knot = P(sx * 0.62, 0.78, seat_z + 0.34)
+            cu.sphere(knot, (0.07, 0.07, 0.07), col, segs=(8, 6))
+            cu.tube([knot, knot + Rz @ Vector((sx * 0.05, 0.12, -0.25)), knot + Rz @ Vector((sx * 0.1, 0.16, -0.5))],
+                    [0.025] * 3, col, segs=5)
+    ch.box_uv(wood, 2.0)
+    ch.obj("chairs", [G.mat("wood_chair", tex="wood.png", rough=0.35)], parent=root, sharp_angle=50)
+    cu.obj("cushions", [G.mat("vcol_soft", vcol=True, rough=0.85)], parent=root)
+
+
+def build_decor(root):
+    """Floor and wall details around the table: the cat's milk bowl and a basket of yarn, a crate of apples,
+    a wall shelf with plates and jars, a clock."""
+    p = G.Part()
+    rnd = random.Random(11)
+    # milk bowl near the sleeping cat
+    bc = Vector((-8.6, -1.6, FLOOR_Z))
+    p.lathe([(0.0, 0.0), (0.5, 0.0), (0.62, 0.32), (0.55, 0.34), (0.45, 0.1), (0.0, 0.1)], (0.85, 0.2, 0.2), bc, 28)
+    p.lathe([(0.0, 0.24), (0.55, 0.24)], (0.98, 0.97, 0.94), bc, 28)
+    # wicker basket with yarn balls (back left corner)
+    kc = Vector((-8.4, 5.6, FLOOR_Z))
+    p.lathe([(0.0, 0.0), (0.85, 0.0), (1.05, 0.75), (1.12, 0.82), (1.0, 0.84), (0.9, 0.2), (0.0, 0.15)],
+            lambda co, n: (0.62, 0.42, 0.2) if math.sin(co.z * 28) > 0 else (0.5, 0.32, 0.14), kc, 36)
+    yarn = [(0.9, 0.3, 0.45), (0.3, 0.6, 0.9), (0.95, 0.8, 0.25), (0.45, 0.75, 0.4)]
+    for i, (dx, dy, dz) in enumerate(((-0.35, -0.2, 0.85), (0.3, 0.15, 0.9), (0.0, 0.35, 1.05), (0.05, -0.35, 1.0))):
+        c = kc + Vector((dx, dy, dz))
+        yc = yarn[i]
+        p.sphere(c, (0.38, 0.38, 0.38), lambda co, n, yc=yc, c=c: tuple(x * (0.8 if math.sin((co - c).x * 14 + (co - c).z * 9) > 0.5 else 1.0) for x in yc),
+                 segs=(18, 12))
+    # a loose strand from the pink ball across the floor
+    st = [kc + Vector((-0.6, -0.5, 0.9)), kc + Vector((-1.1, -0.9, 0.3)), kc + Vector((-1.2, -1.6, 0.03)),
+          kc + Vector((-0.4, -2.4, 0.03)), kc + Vector((0.6, -2.6, 0.03)), kc + Vector((1.2, -3.3, 0.03))]
+    p.tube(st, [0.03] * len(st), yarn[0], segs=5)
+    # crate of apples (back right corner)
+    cr = Vector((8.3, 5.5, FLOOR_Z))
+    for (lo, hi) in (((-0.9, -0.7, 0), (0.9, 0.7, 0.08)),):
+        p.box(cr + Vector(lo), cr + Vector(hi), (0.72, 0.52, 0.3))
+    for z in (0.12, 0.45, 0.78):
+        for (lo, hi) in (((-0.95, -0.75, z), (0.95, -0.67, z + 0.26)), ((-0.95, 0.67, z), (0.95, 0.75, z + 0.26)),
+                         ((-0.95, -0.75, z), (-0.87, 0.75, z + 0.26)), ((0.87, -0.75, z), (0.95, 0.75, z + 0.26))):
+            p.box(cr + Vector(lo), cr + Vector(hi), (0.78, 0.58, 0.34))
+    for i in range(14):
+        a = cr + Vector((rnd.uniform(-0.65, 0.65), rnd.uniform(-0.45, 0.45), 0.95 + rnd.uniform(0, 0.2)))
+        red = rnd.random() < 0.7
+        p.sphere(a, (0.24, 0.24, 0.22), (0.85, 0.12, 0.1) if red else (0.55, 0.8, 0.2), segs=(14, 10))
+        p.cyl(a + Vector((0, 0, 0.18)), a + Vector((0.03, 0, 0.3)), 0.02, 0.015, (0.35, 0.22, 0.1), segs=5)
+    # wall shelf above the left counter: plates standing up, jars
+    sh = Vector((-6.6, 10.35, 3.2))
+    p.box(sh + Vector((-2.6, -0.55, 0)), sh + Vector((2.6, 0, 0.12)), (0.62, 0.4, 0.22))
+    for sx in (-2.2, 2.2):
+        p.box(sh + Vector((sx - 0.06, -0.45, -0.5)), sh + Vector((sx + 0.06, 0, 0.0)), (0.55, 0.35, 0.2))
+    for i, col in enumerate(((0.2, 0.45, 0.8), (0.95, 0.95, 0.92), (0.85, 0.3, 0.25), (0.95, 0.95, 0.92))):
+        c = sh + Vector((-2.0 + i * 0.5, -0.22, 0.62))
+        p.cyl(c + Vector((0, -0.04, 0)), c + Vector((0, 0.04, 0)), 0.5, 0.5, col, segs=28)
+        p.cyl(c + Vector((0, -0.05, 0)), c + Vector((0, -0.045, 0)), 0.32, 0.32, (0.98, 0.98, 0.96), segs=24)
+    for i, col in enumerate(((0.95, 0.6, 0.2), (0.6, 0.15, 0.2), (0.95, 0.85, 0.4))):
+        c = sh + Vector((0.4 + i * 0.7, -0.28, 0.12))
+        p.lathe([(0.0, 0.0), (0.26, 0.0), (0.28, 0.5), (0.2, 0.58), (0.0, 0.58)], col, c, 20)
+        p.lathe([(0.0, 0.58), (0.22, 0.58), (0.24, 0.7), (0.0, 0.72)], (0.9, 0.9, 0.88), c, 20)
+    # clock above the right counter
+    ck = Vector((6.6, 10.3, 4.2))
+    p.cyl(ck + Vector((0, 0.15, 0)), ck + Vector((0, -0.05, 0)), 0.9, 0.9, (0.25, 0.5, 0.55), segs=36)
+    p.cyl(ck + Vector((0, -0.05, 0)), ck + Vector((0, -0.07, 0)), 0.78, 0.78, (0.98, 0.96, 0.9), segs=36)
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        d = Vector((math.sin(a), 0, math.cos(a)))
+        p.box(ck + d * 0.66 + Vector((-0.03, -0.1, -0.03)), ck + d * 0.66 + Vector((0.03, -0.07, 0.03)), (0.2, 0.15, 0.12))
+    p.box(ck + Vector((-0.03, -0.12, -0.02)), ck + Vector((0.03, -0.09, 0.5)), (0.15, 0.1, 0.08))
+    p.box(ck + Vector((-0.02, -0.13, -0.02)), ck + Vector((0.38, -0.1, 0.03)), (0.15, 0.1, 0.08))
+    p.obj("decor", [G.mat("vcol_glossy", vcol=True, rough=0.4)], parent=root)
 
 
 # ====================================================================== table props, cat, plant
@@ -795,6 +906,9 @@ def main():
     if want("kitchen"):
         k = build_kitchen()
         G.export_glb(k, "kitchen")
+        if RENDER:
+            render_preview([k], os.path.join(G.ROOT, "renders", "kitchen.png"), (0.0, -15.5, 12.5), (0, 1.8, -1.2),
+                           res=(1280, 720), lens=30)
         G.delete_tree(k)
     PROP_OBSTACLES.clear()
     pr = build_props()

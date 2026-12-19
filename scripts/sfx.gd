@@ -218,3 +218,8 @@ func _arp(freqs: Array, step: float, tail: float) -> PackedFloat32Array:
 			var tri := 2.0 * absf(2.0 * fmod(t * f, 1.0) - 1.0) - 1.0
 			b[st + j] += tri * exp(-t * 6.0) * 0.28 * minf(1.0, t * 300.0)
 	return b
+
+
+## Silences everything while a fullscreen ad plays.
+func duck(on: bool) -> void:
+	AudioServer.set_bus_mute(0, on)

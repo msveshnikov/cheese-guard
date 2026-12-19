@@ -31,3 +31,20 @@
 - **Music**: Suno tracks made on request, downloaded by the user: "Kitchen Tiptoe" (`menu_1/2.mp3`, title
   screen) and "Slipper Panic" (`game_1/2.mp3`, play). `sfx.gd` plays a random `menu_*` / `game_*` track
   and moves to another when it ends; `--autotest` keeps music off.
+- **1.2: saved runs.** The run is saved (`Game.run`) at every wave start, every 5 s of play, on the way to the
+  menu and when the app loses focus or closes. CONTINUE restarts the saved wave with the score it had when
+  that wave began and the cheese as it is now (no gain from quitting mid-wave, no loss either). Only an eaten
+  cheese ends the run.
+- **Revive.** From wave 3, after the cheese is eaten: a fresh wedge, the same wave again, score and upgrades
+  kept. Android: an AdMob fullscreen ad each time, unlimited (as the user asked). Web/Windows have no ads:
+  one free revive per run, so the leaderboard is not just about patience. Each game over submits the run
+  to the leaderboard (the server keeps each player's best).
+- **Leaderboard** = a copy of the Balls server design (device key + unique random name, best run per player
+  for day/week/all, achievements with rarity), as a separate service so Balls is untouched. Names are
+  cheese/kitchen themed ("Голодный Ёжик32", "SleepyKitten12").
+- **Ads**: the Balls AdMob plugin and ids for now (user: "use the Balls one; I'll register a Cheese Guard
+  ad unit after Google Play"). The APK built here targets SDK 34 (see README, Android with ads).
+- **Camera sway** (setting, on by default): ±9° yaw (portrait ±6°), ±3.5° pitch on slow out-of-step sines; the
+  camera distance is fitted so the table stays on screen at every angle of the sway.
+- **Richer kitchen**: Windsor chairs (turned legs, spindles, cushions), yarn basket, milk bowl, apple crate,
+  plate shelf and a clock.

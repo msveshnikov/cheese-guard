@@ -179,6 +179,24 @@ func _process(_dt: float) -> void:
 		m.set_shader_parameter("bite_count", n)
 
 
+## Hit points and bites, for the saved run.
+func get_state() -> Dictionary:
+	var bl: Array = []
+	for b in bites:
+		bl.append([b.pos.x, b.pos.y, b.pos.z, b.r, b.rmax, b.hp])
+	return {"hp": hp, "bites": bl}
+
+
+func set_state(d: Dictionary) -> void:
+	reset()
+	hp = clampf(float(d.get("hp", MAX_HP)), 1.0, MAX_HP)
+	for a in d.get("bites", []):
+		if a is Array and a.size() >= 6 and bites.size() < MAX_BITES:
+			bites.append({"pos": Vector3(a[0], a[1], a[2]), "r": float(a[3]), "rmax": float(a[4]), "hp": float(a[5]), "id": _next_id})
+			_next_id += 1
+	_dirty = true
+
+
 ## Last crumbs vanish (game over).
 func crumble() -> Tween:
 	gone = true

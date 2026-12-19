@@ -33,12 +33,16 @@ No blood: squashed mice go flat as a pancake, see stars and float away as little
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/closeup.jpg" alt="Close-up of the Maasdam wedge with mice nibbling at it"></td>
-    <td width="50%"><img src="docs/menu.jpg" alt="Title screen over the kitchen table"></td>
+    <td width="50%"><img src="docs/menu.jpg" alt="Title screen with CONTINUE, the leaderboard and achievements"></td>
+    <td width="50%"><img src="docs/game_over.jpg" alt="Game over: your rank today and all time, and the button that brings the cheese back"></td>
   </tr>
   <tr>
-    <td><img src="docs/cards.jpg" alt="Three upgrade cards to pick from after a wave"></td>
-    <td><img src="docs/game_over.jpg" alt="Game over panel with a new record"></td>
+    <td><img src="docs/leaders.jpg" alt="Online leaderboard (test server data)"></td>
+    <td><img src="docs/achievements.jpg" alt="Achievements with how many players have each one"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/closeup.jpg" alt="Close-up of the Maasdam wedge with mice nibbling at it"></td>
+    <td width="50%"><img src="docs/cards.jpg" alt="Three upgrade cards to pick from after a wave"></td>
   </tr>
 </table>
 
@@ -49,6 +53,12 @@ No blood: squashed mice go flat as a pancake, see stars and float away as little
 **Tap** or **click** where the mice are and the slipper slams down. Squash several at once for a combo.
 Every mouse that reaches the cheese starts eating, and the bites are real: they cut into the 3D wedge and
 open up the holes inside. Clear a wave to win back some cheese and pick an upgrade.
+
+**Your run is saved.** Leave for the menu or close the game at wave 22, and CONTINUE brings you back to
+wave 22 with your score, upgrades and the cheese as it was. A run ends only when the mice eat the cheese,
+and even then (from wave 3) you can bring the cheese back: on Android by watching an ad, as many times
+as you like; on the web and Windows once per run. Every finished run goes to the **online leaderboard**
+(today, this week, all time), under a random funny name you can change.
 
 | Combo | |
 |---|---|
@@ -80,13 +90,16 @@ open up the holes inside. Clear a wave to win back some cheese and pick an upgra
 
 - 🧀 **Cheese that really gets eaten.** Every nibble cuts a jagged bite into the mesh. A shader discards
   bite spheres, the inside shows as solid paste, and the Maasdam's hidden holes open up as the bites go deeper.
-- 🫖 **A real kitchen.** An oval table with a folded tablecloth, a rug, chairs and a ginger cat asleep on a
-  cushion. Mice steer around the teapot, the cup and the jam jar, and the slipper lands on them too.
+- 🫖 **A real kitchen.** An oval table with a folded tablecloth, a rug, Windsor chairs with seat cushions,
+  a basket of yarn, a crate of apples, a shelf of plates and a ginger cat asleep on a cushion. Mice steer around the teapot, the cup and the jam jar, and the slipper lands on them too.
 - 👀 **Nobody hides.** Mice behind the cheese show as silhouettes, and a tap on them still lands.
 - 🌈 **A warm, bright look.** AgX tone mapping, glow, sky reflections, a cool rim light, a vignette,
   and a star flash on every slam.
 - 📱 **Any screen.** Mouse or touch, landscape or portrait, and the camera fits the table to any aspect ratio.
 - 🎵 **Music made with Suno.** "Kitchen Tiptoe" on the title screen, "Slipper Panic" in play.
+- 🏆 **Leaderboards and 31 achievements**: combos, waves, the King Rat, mousetraps, "Midnight snack",
+  "Bull in a china shop" and more, each with the share of players who have it.
+- 🎥 **A living camera**: the view sways slowly around the table (can be switched off in the menu).
 - 🌍 **English and Russian**, with an attract-mode demo on the title screen and a local best score.
 
 ## 🛠️ Made by code
@@ -94,6 +107,8 @@ open up the holes inside. Clear a wave to win back some cheese and pick an upgra
 Every model, texture and icon is built by Python scripts in Blender (`blender/scripts/`), and the
 level layout is written to JSON. Godot assembles the scene from those at runtime. The cartoon sounds
 (squeaks, squish, nibble, poof) are synthesized when the game starts.
+
+<p align="center"><img src="docs/blender_kitchen.jpg" alt="The whole kitchen rendered in Blender"></p>
 
 <table>
   <tr>
@@ -111,6 +126,8 @@ level layout is written to JSON. Godot assembles the scene from those at runtime
 На кухонном столе лежит здоровенный кусок маасдама, и со всех сторон на него лезут мыши. Хватай тапок и
 шлёпай их, пока они не сгрызли сыр! Обычные мыши, юркие бегуны, мыши в касках, толстые крысы и каждую
 пятую волну Король Крыс. Комбо за нескольких мышей одним ударом, улучшения после каждой волны.
+Игра сохраняется: вернёшься к своей волне с теми же очками. Онлайн-таблица лидеров, 31 достижение,
+а если мыши всё-таки съели сыр, его можно вернуть (на Android за просмотр рекламы).
 Играть в браузере: **https://maxims.top/cheese/**. Сборки для Windows и Android лежат в
 [релизах](https://github.com/msveshnikov/cheese-guard/releases/latest).
 
@@ -150,7 +167,10 @@ Godot builds the scene at runtime from those (`scripts/world.gd`); `scenes/main.
 | `scripts/mouse.gd` + `shaders/tail.gdshader` | mouse kinds, hop/run/eat/stun/death, procedural animation |
 | `scripts/slipper.gd` | hover, slam, aim marker |
 | `scripts/fx.gd` | stars, puffs, ghosts, crumbs, dust rings, floating text |
-| `scripts/hud.gd` | all UI in code |
+| `scripts/hud.gd` | all UI in code: HUD, menu, cards, game over with revive, leaderboard and achievement pages, toasts |
+| `scripts/net.gd` (autoload) | leaderboard client (same protocol as Balls): hello/key/name, scores, top lists, achievements |
+| `scripts/ads.gd` (autoload) | AdMob fullscreen ad for the revive, Android only (plugin `addons/balls_ads`) |
+| `server/server.js` | leaderboard + achievements server, Node 22, no dependencies, SQLite (`node:sqlite`) |
 | `scripts/autotest.gd` | self-test with screenshots |
 
 ## Test
@@ -162,6 +182,23 @@ godot --headless --path . -- --autotest --dbg3        # fast gameplay check with
 ```
 Screenshots go to `renders/game/`, the log to `autotest.log` (lines `AUTOTEST ok|FAIL ...`).
 Waits in the autotest count game time (Godot clamps the frame step at low FPS).
+
+## Leaderboard server
+
+`server/server.js` runs on this server as the systemd service `cheese-server` (port 8095, from
+`~/cheese-server`, data in `~/cheese-server/data/cheese.sqlite`); nginx proxies `https://maxims.top/cheese-api/`
+to it. Endpoints: `POST /hello /name /score /ach`, `GET /top?period=day|week|all /achstats /health`.
+To update: `cp server/server.js ~/cheese-server/ && sudo systemctl restart cheese-server`.
+For tests with a filled leaderboard run a copy on another port with its own `DATA_DIR` and pass
+`--net --api=http://127.0.0.1:<port>/cheese-api` to the autotest.
+
+## Android with ads
+
+The Android preset uses the gradle build (the AdMob plugin needs it). The template is not in git:
+`tools/setup_android_build.sh` unpacks it into `android/build` and patches it for this aarch64 server
+(Debian `aapt2`, build-tools 36.1.0, compile/target SDK 34 because Debian aapt2 cannot read android-35/36).
+For Google Play build on a regular PC with SDK 36.
+The ad plugin is the Balls one (`addons/balls_ads`, Balls' AdMob app id and ad unit, see `scripts/ads.gd`).
 
 ## Build & deploy
 

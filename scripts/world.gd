@@ -18,6 +18,14 @@ var cam_dist := 11.0
 var shake := 0.0
 var orbit := false
 var _orbit_t := 0.0
+# gentle sway of the camera around the table while playing (setting Game.cam_motion)
+var base_pitch := 52.0
+var sway_yaw := 9.0
+const SWAY_PITCH := 3.5
+var dist_still := 11.0      # fits the table at the base angle
+var dist_sway := 11.0       # fits it at every angle of the sway
+var _sway_t := 0.0
+var _sway_amt := 0.0
 var _rng := RandomNumberGenerator.new()
 
 const PLATE_PROFILE := [[0.0, 0.05], [1.05, 0.05], [1.22, 0.075], [1.42, 0.13], [1.6, 0.16], [1.64, 0.155]]
@@ -178,8 +186,23 @@ func fit_camera() -> void:
 	# portrait screens: look more from above so the round table uses the tall screen
 	# portrait: look along the long side of the oval table
 	base_yaw = 0.0 if aspect >= 1.0 else 90.0
+	base_pitch = 52.0 if aspect >= 1.0 else 58.0
+	sway_yaw = 9.0 if aspect >= 1.0 else 6.0
+	dist_still = _fit_dist(vs, base_yaw, base_pitch)
+	dist_sway = dist_still
+	for sy in [-1.0, 1.0]:
+		for sp in [-1.0, 1.0]:
+			dist_sway = maxf(dist_sway, _fit_dist(vs, base_yaw + sy * sway_yaw, base_pitch + sp * SWAY_PITCH))
 	cam_yaw = base_yaw
-	cam_pitch = 52.0 if aspect >= 1.0 else 58.0
+	cam_pitch = base_pitch
+	cam_dist = dist_sway if Game.cam_motion else dist_still
+	_place_camera(cam_dist, Vector3.ZERO)
+
+
+## Smallest camera distance at which the whole table is on screen, for one camera angle.
+func _fit_dist(vs: Vector2, yaw: float, pitch: float) -> float:
+	cam_yaw = yaw
+	cam_pitch = pitch
 	var lo := 4.0
 	var hi := 40.0
 	for it in 22:
@@ -189,8 +212,7 @@ func fit_camera() -> void:
 			hi = mid
 		else:
 			lo = mid
-	cam_dist = hi
-	_place_camera(cam_dist, Vector3.ZERO)
+	return hi
 
 
 func _place_camera(d: float, off: Vector3) -> void:
@@ -237,8 +259,14 @@ func _process(dt: float) -> void:
 		cam_yaw = base_yaw + sin(_orbit_t * 0.18) * 24.0
 		_place_camera(cam_dist * 0.82, off)
 	else:
-		if absf(cam_yaw - base_yaw) > 0.01:
-			cam_yaw = move_toward(cam_yaw, base_yaw, dt * 60.0)
+		# sway: slow, out-of-step sines on yaw and pitch; eases in and out when the setting changes
+		_sway_amt = move_toward(_sway_amt, 1.0 if Game.cam_motion else 0.0, dt * 0.5)
+		_sway_t += dt
+		var ty := base_yaw + sin(_sway_t * TAU / 34.0) * sway_yaw * _sway_amt
+		var tp := base_pitch + sin(_sway_t * TAU / 23.0 + 1.0) * SWAY_PITCH * _sway_amt
+		cam_yaw = move_toward(cam_yaw, ty, dt * 60.0)
+		cam_pitch = move_toward(cam_pitch, tp, dt * 20.0)
+		cam_dist = move_toward(cam_dist, lerpf(dist_still, dist_sway, _sway_amt), dt * 4.0)
 		_place_camera(cam_dist, off)
 
 

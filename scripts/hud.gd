@@ -2,6 +2,8 @@ extends CanvasLayer
 ## All UI, built in code: HUD, title menu, upgrade cards, pause and game-over panels.
 
 signal play_pressed
+signal new_game_pressed
+signal revive_pressed
 signal menu_pressed
 signal pause_toggled(paused: bool)
 signal upgrade_chosen(id: String)
@@ -33,6 +35,17 @@ var lang_btn: Button
 var sound_btn: Button
 var music_btn: Button
 var credits_lbl: Label
+var cont_lbl: Label
+var new_btn: Button
+var leaders_btn: Button
+var ach_btn: Button
+var motion_btn: Button
+var settings_row: HFlowContainer
+var page: Control
+var popup: Control
+var toasts: VBoxContainer
+var revive_btn: Button
+var over_rank_lbl: Label
 var cards_root: Control
 var cards_title: Label
 var cards_box: BoxContainer
@@ -62,6 +75,20 @@ func _ready() -> void:
 	_build_cards()
 	_build_over()
 	_build_pause()
+	page = Control.new()
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	page.visible = false
+	root.add_child(page)
+	popup = Control.new()
+	popup.set_anchors_preset(Control.PRESET_FULL_RECT)
+	popup.visible = false
+	root.add_child(popup)
+	toasts = VBoxContainer.new()
+	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toasts.add_theme_constant_override("separation", 10)
+	toasts.alignment = BoxContainer.ALIGNMENT_BEGIN
+	root.add_child(toasts)
+	Game.achievement.connect(_on_achievement)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	refresh_texts()
@@ -275,16 +302,44 @@ func _build_menu() -> void:
 	play_btn.pressed.connect(func():
 		Sfx.play("confirm", -4.0)
 		play_pressed.emit())
+	cont_lbl = _label("", 22, Color(1, 0.95, 0.8), 7)
+	new_btn = _button("", 20, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
+	new_btn.custom_minimum_size = Vector2(200, 44)
+	new_btn.pressed.connect(func():
+		Sfx.play("click", -6.0)
+		_confirm_new_game())
+	var row2 := HBoxContainer.new()
+	row2.alignment = BoxContainer.ALIGNMENT_CENTER
+	row2.add_theme_constant_override("separation", 12)
+	leaders_btn = _button("", 24, Color(0.55, 0.8, 1.0), Color(0.7, 0.88, 1.0))
+	ach_btn = _button("", 24, Color(0.75, 0.62, 1.0), Color(0.85, 0.75, 1.0))
+	for b in [leaders_btn, ach_btn]:
+		b.custom_minimum_size = Vector2(230, 56)
+		row2.add_child(b)
+	leaders_btn.pressed.connect(func():
+		Sfx.play("click", -6.0)
+		show_leaders())
+	ach_btn.pressed.connect(func():
+		Sfx.play("click", -6.0)
+		show_achievements())
 	best_lbl = _label("", 24, Color(1, 0.88, 0.6), 8)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 12)
+	row.add_theme_constant_override("v_separation", 10)
+	settings_row = row
 	lang_btn = _button("", 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
 	sound_btn = _button("", 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
 	music_btn = _button("", 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
-	for b in [lang_btn, sound_btn, music_btn]:
+	motion_btn = _button("", 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
+	for b in [lang_btn, sound_btn, music_btn, motion_btn]:
 		b.custom_minimum_size = Vector2(170, 52)
 		row.add_child(b)
+	motion_btn.pressed.connect(func():
+		Game.cam_motion = not Game.cam_motion
+		Game.save()
+		Sfx.play("toggle", -6.0)
+		refresh_texts())
 	lang_btn.pressed.connect(func():
 		Game.lang = "en" if Game.lang == "ru" else "ru"
 		Game.save()
@@ -307,7 +362,9 @@ func _build_menu() -> void:
 	how_lbl.custom_minimum_size = Vector2(560, 0)
 	var pc := CenterContainer.new()
 	pc.add_child(play_btn)
-	for c in [title_lbl, sub_lbl, pc, best_lbl, row, how_lbl]:
+	var nc := CenterContainer.new()
+	nc.add_child(new_btn)
+	for c in [title_lbl, sub_lbl, pc, cont_lbl, nc, row2, best_lbl, row, how_lbl]:
 		v.add_child(c)
 	var cc := _center(v)
 	menu.add_child(cc)
@@ -324,13 +381,23 @@ func _build_menu() -> void:
 func refresh_texts() -> void:
 	title_lbl.text = Game.t("title")
 	sub_lbl.text = Game.t("subtitle")
-	play_btn.text = Game.t("play")
+	var has_run := not Game.run.is_empty()
+	play_btn.text = Game.t("continue" if has_run else "play")
+	cont_lbl.visible = has_run
+	new_btn.visible = has_run
+	if has_run:
+		cont_lbl.text = Game.t("continue_wave") % [int(Game.run.get("wave", 1)), int(Game.run.get("score", 0))]
+	new_btn.text = Game.t("new_game")
+	leaders_btn.text = Game.t("leaders")
+	ach_btn.text = Game.t("achievements") + "  %d/%d" % [Game.ach.size(), Game.ACHIEVEMENTS.size()]
+	motion_btn.text = Game.t("motion") % Game.t("motion_on" if Game.cam_motion else "motion_off")
 	best_lbl.text = Game.t("best") % [Game.best_score, Game.best_wave]
 	best_lbl.visible = Game.best_score > 0
 	lang_btn.text = Game.t("lang")
 	sound_btn.text = Game.t("sound") % Game.t("on" if Game.sound_on else "off")
 	music_btn.text = Game.t("music") % Game.t("on" if Game.music_on else "off")
 	how_lbl.text = Game.t("how")
+	how_lbl.visible = not has_run
 	credits_lbl.text = Game.t("credits")
 	_layout()
 
@@ -430,15 +497,37 @@ func _build_over() -> void:
 	over.visible = false
 
 
-func show_over(score: int, wave: int, new_best: bool) -> void:
+func show_over(score: int, wave: int, new_best: bool, revive := "", ranks := {}) -> void:
 	for c in over_box.get_children():
 		c.queue_free()
+	revive_btn = null
 	over_box.add_child(_label(Game.t("over"), 46, Color(1, 0.85, 0.3), 14))
 	if new_best:
 		over_box.add_child(_label(Game.t("new_best"), 30, Color(0.6, 1.0, 0.5), 10))
 	over_box.add_child(_label(Game.t("over_score") % score, 36))
 	over_box.add_child(_label(Game.t("over_wave") % wave, 24, Color(1, 0.9, 0.7), 8))
 	over_box.add_child(_label(Game.t("best") % [Game.best_score, Game.best_wave], 22, Color(1, 0.85, 0.6), 7))
+	over_rank_lbl = _label("", 22, Color(0.65, 0.88, 1.0), 7)
+	over_box.add_child(over_rank_lbl)
+	set_over_ranks(ranks)
+	if revive != "":
+		revive_btn = _button(Game.t("revive_ad" if revive == "ad" else "revive_free"), 26, Color(0.35, 0.8, 0.35), Color(0.5, 0.9, 0.45))
+		revive_btn.custom_minimum_size = Vector2(440, 78)
+		revive_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		revive_btn.pressed.connect(func():
+			Sfx.play("confirm", -4.0)
+			revive_pressed.emit())
+		var rc := CenterContainer.new()
+		rc.add_child(revive_btn)
+		over_box.add_child(rc)
+		var hint := _label(Game.t("revive_hint") % wave, 19, Color(1, 0.95, 0.85, 0.85), 6)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.custom_minimum_size = Vector2(440, 0)
+		over_box.add_child(hint)
+		var tw := revive_btn.create_tween().set_loops()
+		revive_btn.pivot_offset = revive_btn.custom_minimum_size * 0.5
+		tw.tween_property(revive_btn, "scale", Vector2.ONE * 1.04, 0.6).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(revive_btn, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
@@ -447,7 +536,7 @@ func show_over(score: int, wave: int, new_best: bool) -> void:
 	a.pressed.connect(func():
 		Sfx.play("confirm", -4.0)
 		over.visible = false
-		play_pressed.emit())
+		new_game_pressed.emit())
 	var m := _button(Game.t("menu"), 26, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
 	m.custom_minimum_size = Vector2(170, 72)
 	m.pressed.connect(func():
@@ -460,6 +549,26 @@ func show_over(score: int, wave: int, new_best: bool) -> void:
 	over.visible = true
 	over.modulate.a = 0.0
 	over.create_tween().tween_property(over, "modulate:a", 1.0, 0.4)
+
+
+func set_over_ranks(d: Dictionary) -> void:
+	if over_rank_lbl == null or not is_instance_valid(over_rank_lbl):
+		return
+	var day = d.get("day")
+	var all = d.get("all")
+	if day is Dictionary and all is Dictionary:
+		over_rank_lbl.text = Game.t("rank_line") % [int(day.rank), int(all.rank)]
+		over_rank_lbl.visible = true
+	else:
+		over_rank_lbl.visible = false
+
+
+func set_revive_waiting(on: bool) -> void:
+	if revive_btn == null or not is_instance_valid(revive_btn):
+		return
+	revive_btn.disabled = on
+	if on and Ads.available():
+		revive_btn.text = Game.t("revive_wait")
 
 
 func _build_pause() -> void:
@@ -497,12 +606,17 @@ func show_pause(v: bool) -> void:
 		Game.save()
 		Sfx.refresh_music()
 		mu.text = Game.t("music") % Game.t("on" if Game.music_on else "off"))
+	var mo := _button(Game.t("motion") % Game.t("motion_on" if Game.cam_motion else "motion_off"), 24, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
+	mo.pressed.connect(func():
+		Game.cam_motion = not Game.cam_motion
+		Game.save()
+		mo.text = Game.t("motion") % Game.t("motion_on" if Game.cam_motion else "motion_off"))
 	var m := _button(Game.t("menu"), 26, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
 	m.pressed.connect(func():
 		Sfx.play("back", -4.0)
 		pause_panel.visible = false
 		menu_pressed.emit())
-	for b in [r, s, mu, m]:
+	for b in [r, s, mu, mo, m]:
 		box.add_child(b)
 	pause_panel.add_child(_center(p))
 
@@ -526,3 +640,363 @@ func _layout() -> void:
 	title_lbl.add_theme_font_size_override("font_size", 64 if portrait else 92)
 	sub_lbl.custom_minimum_size.x = minf(600.0, vs.x - 60.0)
 	how_lbl.custom_minimum_size.x = minf(560.0, vs.x - 60.0)
+	toasts.position = Vector2(20, 80 if not portrait else 150)
+	toasts.size = Vector2(vs.x - 40, 0)
+	settings_row.custom_minimum_size.x = minf(vs.x - 40.0, 760.0)
+
+
+# ------------------------------------------------------------------ toasts
+func _on_achievement(id: String) -> void:
+	Sfx.play("found", -3.0, 1.2)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _style(Color(0.2, 0.1, 0.04, 0.94), C_EDGE, 22, 3))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	var b := Badge.new()
+	b.got = true
+	b.custom_minimum_size = Vector2(54, 54)
+	h.add_child(b)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", -4)
+	var a := _label(Game.t("ach_unlocked"), 18, Color(1, 0.8, 0.4), 5)
+	a.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var n := _label(Game.t("ach_" + id), 28, Color.WHITE, 7)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.add_child(a)
+	v.add_child(n)
+	h.add_child(v)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	toasts.add_child(p)
+	p.modulate.a = 0.0
+	var tw := p.create_tween()
+	tw.tween_property(p, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(2.6)
+	tw.tween_property(p, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(p.queue_free)
+	if menu.visible:
+		refresh_texts()
+	Net.sync_ach()
+
+
+## A round gold badge with a star (grey when not yet earned).
+class Badge extends Control:
+	var got := false
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5
+		var gold := Color(1.0, 0.78, 0.2) if got else Color(0.45, 0.4, 0.38)
+		draw_circle(c, r, gold.darkened(0.45))
+		draw_circle(c, r * 0.84, gold)
+		var pts := PackedVector2Array()
+		for i in 10:
+			var a := -PI / 2.0 + i * PI / 5.0
+			var rr := r * (0.58 if i % 2 == 0 else 0.25)
+			pts.append(c + Vector2(cos(a), sin(a)) * rr)
+		draw_colored_polygon(pts, Color(1, 1, 0.9) if got else Color(0.62, 0.58, 0.55))
+
+
+# ------------------------------------------------------------------ pages: leaderboard, achievements
+## A full screen page with a title and a back button; returns the content VBox (inside a scroll container).
+func _page(title: String) -> VBoxContainer:
+	for c in page.get_children():
+		c.queue_free()
+	page.visible = true
+	menu.visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0.1, 0.05, 0.02, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	page.add_child(dim)
+	var vs := root.get_viewport_rect().size
+	var w := minf(vs.x - 24.0, 780.0)
+	var p := _panel()
+	p.position = Vector2((vs.x - w) * 0.5, 14)
+	p.size = Vector2(w, vs.y - 28)
+	page.add_child(p)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 10)
+	p.add_child(outer)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	var back := _button(Game.t("back"), 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
+	back.custom_minimum_size = Vector2(130, 52)
+	back.pressed.connect(func():
+		Sfx.play("back", -4.0)
+		close_page())
+	head.add_child(back)
+	var t := _label(title, 40, Color(1, 0.88, 0.3), 12)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(130, 1)
+	head.add_child(spacer)
+	outer.add_child(head)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 8)
+	scroll.add_child(v)
+	return v
+
+
+func close_page() -> void:
+	page.visible = false
+	for c in page.get_children():
+		c.queue_free()
+	menu.visible = true
+	refresh_texts()
+
+
+func _row_panel(me: bool) -> PanelContainer:
+	var p := PanelContainer.new()
+	var st := _style(Color(0.45, 0.25, 0.06, 0.92) if me else Color(0.15, 0.08, 0.03, 0.75),
+		C_EDGE if me else Color(1, 1, 1, 0.1), 16, 2)
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	st.shadow_size = 0
+	p.add_theme_stylebox_override("panel", st)
+	return p
+
+
+func show_leaders() -> void:
+	var v := _page(Game.t("leaders"))
+	# my name
+	var me := HBoxContainer.new()
+	me.alignment = BoxContainer.ALIGNMENT_CENTER
+	me.add_theme_constant_override("separation", 12)
+	var nm := _label(Game.pname if Game.pname != "" else "…", 28, Color.WHITE, 7)
+	me.add_child(nm)
+	var ch := _button(Game.t("change"), 20, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
+	ch.custom_minimum_size = Vector2(150, 46)
+	ch.pressed.connect(func():
+		Sfx.play("click", -6.0)
+		_rename_dialog(func(): show_leaders()))
+	me.add_child(ch)
+	v.add_child(me)
+	if Game.pname == "":
+		Net.hello_done.connect(func(_ok: bool):
+			if is_instance_valid(nm):
+				nm.text = Game.pname if Game.pname != "" else "…", CONNECT_ONE_SHOT)
+		Net.hello()
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("separation", 10)
+	v.add_child(tabs)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 6)
+	v.add_child(list)
+	var state := {"period": "all"}
+	var buttons := {}
+	var load_list := func():
+		for k in buttons:
+			var on: bool = k == state.period
+			buttons[k].add_theme_stylebox_override("normal", _style(C_BTN if on else Color(1, 0.9, 0.7), Color(1, 0.95, 0.75), 22, 3))
+		for c in list.get_children():
+			c.queue_free()
+		list.add_child(_label(Game.t("loading"), 24, Color(1, 1, 1, 0.7), 5))
+		Net.top(state.period, func(ok: bool, d: Dictionary):
+			if not is_instance_valid(list):
+				return
+			for c in list.get_children():
+				c.queue_free()
+			if not ok:
+				list.add_child(_label(Game.t("offline"), 24, Color(1, 0.6, 0.5), 5))
+				return
+			var rows: Array = d.get("rows", [])
+			if rows.is_empty():
+				list.add_child(_label(Game.t("no_scores"), 24, Color(1, 1, 1, 0.8), 5))
+			var mine := false
+			for r in rows:
+				list.add_child(_leader_row(r))
+				if r.get("me", false):
+					mine = true
+			if not mine and d.get("me") is Dictionary:
+				list.add_child(_label("···", 24, Color(1, 1, 1, 0.5), 4))
+				var m: Dictionary = d.me
+				list.add_child(_leader_row({"rank": m.rank, "name": m.name, "score": m.score, "wave": m.get("wave", 0), "me": true}))
+			if int(d.get("total", 0)) > 0:
+				list.add_child(_label(Game.t("players") % int(d.total), 18, Color(1, 1, 1, 0.5), 3)))
+	for per in ["day", "week", "all"]:
+		var b := _button(Game.t({"day": "today", "week": "week", "all": "all_time"}[per]), 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
+		b.custom_minimum_size = Vector2(170, 50)
+		var pp: String = per
+		b.pressed.connect(func():
+			Sfx.play("click", -8.0)
+			state.period = pp
+			load_list.call())
+		buttons[per] = b
+		tabs.add_child(b)
+	load_list.call()
+
+
+func _leader_row(r: Dictionary) -> Control:
+	var me: bool = r.get("me", false)
+	var p := _row_panel(me)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	p.add_child(h)
+	var rank := int(r.rank)
+	var medal := [Color(1, 0.82, 0.2), Color(0.85, 0.88, 0.95), Color(0.9, 0.55, 0.28)]
+	var rk := _label(str(rank), 28, medal[rank - 1] if rank <= 3 else Color(1, 1, 1, 0.85), 6)
+	rk.custom_minimum_size = Vector2(56, 0)
+	h.add_child(rk)
+	var name_l := _label(str(r.name), 26, Color.WHITE, 6)
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_l.clip_text = true
+	h.add_child(name_l)
+	var cc := str(r.get("country", ""))
+	if cc != "":
+		h.add_child(_label(cc, 18, Color(1, 1, 1, 0.55), 3))
+	if int(r.get("wave", 0)) > 0:
+		h.add_child(_label(Game.t("wave_short") % int(r.wave), 18, Color(1, 0.85, 0.6, 0.9), 4))
+	var sc := _label(_fmt(int(r.score)), 28, Color(1, 0.9, 0.5), 6)
+	sc.custom_minimum_size = Vector2(130, 0)
+	sc.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(sc)
+	return p
+
+
+func _fmt(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = " " + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return s + out
+
+
+func show_achievements() -> void:
+	var v := _page(Game.t("achievements"))
+	v.add_child(_label(Game.t("ach_count") % [Game.ach.size(), Game.ACHIEVEMENTS.size()], 26, Color(1, 0.85, 0.45), 6))
+	var items := {}
+	for id in Game.ACHIEVEMENTS:
+		var got := Game.has_ach(id)
+		var p := _row_panel(got)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 14)
+		p.add_child(h)
+		var b := Badge.new()
+		b.got = got
+		b.custom_minimum_size = Vector2(56, 56)
+		h.add_child(b)
+		var tv := VBoxContainer.new()
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.add_theme_constant_override("separation", -2)
+		var a := _label(Game.t("ach_" + id), 26, Color.WHITE if got else Color(1, 1, 1, 0.65), 6)
+		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		tv.add_child(a)
+		var d := _label(Game.t("achd_" + id), 19, Color(1, 0.92, 0.8, 0.85), 4)
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tv.add_child(d)
+		h.add_child(tv)
+		var pc := _label("", 17, Color(1, 0.8, 0.45, 0.85), 3)
+		pc.custom_minimum_size = Vector2(120, 0)
+		pc.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		h.add_child(pc)
+		items[id] = pc
+		v.add_child(p)
+	var fill := func():
+		for id in items:
+			var pct := Net.ach_percent(id)
+			if pct >= 0.0 and is_instance_valid(items[id]):
+				items[id].text = Game.t("of_players") % [("%.1f" % pct) if pct > 0.0 and pct < 10.0 else str(int(round(pct)))]
+	fill.call()
+	Net.sync_ach(func(_ok, _d): fill.call())
+
+
+# ------------------------------------------------------------------ popups
+func _popup(title: String) -> VBoxContainer:
+	for c in popup.get_children():
+		c.queue_free()
+	popup.visible = true
+	var dim := ColorRect.new()
+	dim.color = Color(0.1, 0.05, 0.02, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	popup.add_child(dim)
+	var p := _panel()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	p.add_child(v)
+	v.add_child(_label(title, 34, Color(1, 0.88, 0.3), 10))
+	popup.add_child(_center(p))
+	return v
+
+
+func close_popup() -> void:
+	popup.visible = false
+	for c in popup.get_children():
+		c.queue_free()
+
+
+func _rename_dialog(after: Callable) -> void:
+	var v := _popup(Game.t("your_name"))
+	var le := LineEdit.new()
+	le.text = Game.pname
+	le.max_length = 18
+	le.custom_minimum_size = Vector2(420, 64)
+	le.add_theme_font_size_override("font_size", 30)
+	le.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	le.add_theme_stylebox_override("normal", _style(Color(0.1, 0.05, 0.02, 0.9), C_EDGE, 16, 2))
+	le.add_theme_stylebox_override("focus", _style(Color(0.1, 0.05, 0.02, 0.9), Color.WHITE, 16, 2))
+	v.add_child(le)
+	var err := _label("", 20, Color(1, 0.55, 0.45), 5)
+	v.add_child(err)
+	var save := func():
+		var n := le.text.strip_edges()
+		Net.rename(n, func(ok: bool, d: Dictionary):
+			if ok:
+				Sfx.play("confirm", -4.0)
+				close_popup()
+				after.call()
+			else:
+				var e := str(d.get("error", ""))
+				err.text = Game.t("name_taken") if e == "taken" else (Game.t("name_invalid") if e == "invalid" else Game.t("offline")))
+	le.text_submitted.connect(func(_t): save.call())
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	var ok_b := _button(Game.t("save"), 26)
+	ok_b.custom_minimum_size = Vector2(200, 60)
+	ok_b.pressed.connect(save)
+	var no_b := _button(Game.t("cancel"), 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
+	no_b.custom_minimum_size = Vector2(160, 60)
+	no_b.pressed.connect(close_popup)
+	row.add_child(ok_b)
+	row.add_child(no_b)
+	v.add_child(row)
+	le.grab_focus.call_deferred()
+
+
+func _confirm_new_game() -> void:
+	var v := _popup(Game.t("new_game"))
+	var q := _label(Game.t("new_game_q") % int(Game.run.get("wave", 1)), 22, C_TEXT, 6)
+	q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	q.custom_minimum_size = Vector2(420, 0)
+	v.add_child(q)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	var yes := _button(Game.t("yes_new"), 24, Color(0.95, 0.45, 0.3), Color(1, 0.55, 0.4))
+	yes.custom_minimum_size = Vector2(200, 60)
+	yes.pressed.connect(func():
+		Sfx.play("confirm", -4.0)
+		close_popup()
+		new_game_pressed.emit())
+	var no_b := _button(Game.t("cancel"), 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
+	no_b.custom_minimum_size = Vector2(160, 60)
+	no_b.pressed.connect(close_popup)
+	row.add_child(yes)
+	row.add_child(no_b)
+	v.add_child(row)

@@ -1,0 +1,8 @@
+{
+  "name": "cheese-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Leaderboards and achievements for Cheese Guard (maxims.top/cheese-api)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" }
+}

@@ -33,6 +33,15 @@ var _demo_slam_t := 0.0
 var _over_t := -1.0
 var wave_running := false
 var stats := {"slams": 0, "hits": 0, "kills": 0, "combo_max": 0, "helmets": 0, "trap_kills": 0, "bites": 0}
+# the run is saved (Game.run) so it can be continued: what it had when the current wave began
+var wave_start_score := 0
+var wave_start_kills := 0
+var wave_start_hp := 100.0
+var revives := 0
+var run_secs := 0.0
+var _snap_t := 0.0
+var _miss_streak := 0
+const REVIVE_FROM_WAVE := 3
 
 
 func _ready() -> void:
@@ -51,7 +60,9 @@ func _ready() -> void:
 	slipper.impact.connect(_on_impact)
 	hud = preload("res://scripts/hud.gd").new()
 	add_child(hud)
-	hud.play_pressed.connect(start_game)
+	hud.play_pressed.connect(_on_play)
+	hud.new_game_pressed.connect(start_game)
+	hud.revive_pressed.connect(_on_revive_pressed)
 	hud.menu_pressed.connect(to_menu)
 	hud.pause_toggled.connect(set_paused)
 	hud.upgrade_chosen.connect(_on_upgrade)
@@ -65,6 +76,8 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ flow
 func to_menu() -> void:
+	if gs in [GS.PLAY, GS.CARDS]:
+		save_run()
 	get_tree().paused = false
 	hud.show_pause(false)
 	hud.over.visible = false
@@ -77,22 +90,98 @@ func to_menu() -> void:
 	Sfx.set_music("menu")
 
 
-func start_game() -> void:
+func _on_play() -> void:
+	if Game.run.is_empty():
+		start_game()
+	else:
+		continue_game()
+
+
+func _begin() -> void:
 	get_tree().paused = false
 	hud.show_pause(false)
+	hud.over.visible = false
 	_clear_board()
+	hud.show_menu(false)
+	world.orbit = false
+	Sfx.set_music("game")
+	_miss_streak = 0
+	var h: int = Time.get_datetime_dict_from_system().hour
+	if h < 4:
+		Game.unlock("midnight")
+
+
+## A new run from wave 1 (the saved one, if any, is dropped).
+func start_game() -> void:
+	_begin()
 	score = 0
 	kills = 0
 	wave = 0
+	revives = 0
+	run_secs = 0.0
+	for k in stats:
+		stats[k] = 0
 	for k in upgrades:
 		upgrades[k] = 0
 	slipper.set_radius(BASE_RADIUS)
-	hud.show_menu(false)
 	hud.set_score(0)
-	world.orbit = false
 	gs = GS.PLAY
-	Sfx.set_music("game")
 	start_wave(1)
+
+
+## Goes on with the saved run: the wave that was being played starts again with the cheese as it was,
+## and the score it had when that wave began (or the upgrade cards, if the wave was already cleared).
+func continue_game() -> void:
+	var r: Dictionary = Game.run
+	_begin()
+	score = int(r.get("score", 0))
+	kills = int(r.get("kills", 0))
+	revives = int(r.get("revives", 0))
+	run_secs = float(r.get("secs", 0.0))
+	var st: Dictionary = r.get("stats", {})
+	for k in stats:
+		stats[k] = int(st.get(k, 0))
+	var up: Dictionary = r.get("upgrades", {})
+	for k in upgrades:
+		upgrades[k] = int(up.get(k, 0))
+	slipper.set_radius(BASE_RADIUS * pow(1.2, upgrades["big"]))
+	for i in upgrades["trap"]:
+		add_trap()
+	world.cheese.set_state(r.get("cheese", {}))
+	hud.hp_shown = world.cheese.hp / world.cheese.MAX_HP
+	hud.set_score(score)
+	var w := maxi(1, int(r.get("wave", 1)))
+	if r.get("cards", false):
+		wave = w
+		gs = GS.CARDS
+		_update_hud()
+		var opts := upgrade_options()
+		if opts.is_empty():
+			start_wave(wave + 1)
+		else:
+			hud.show_cards(opts)
+	else:
+		gs = GS.PLAY
+		start_wave(w)
+
+
+## What is needed to continue the run later (see continue_game).
+func snapshot() -> Dictionary:
+	var cards := gs == GS.CARDS
+	return {
+		"wave": wave, "cards": cards,
+		"score": score if cards else wave_start_score,
+		"kills": kills if cards else wave_start_kills,
+		"cheese": world.cheese.get_state(), "upgrades": upgrades.duplicate(),
+		"revives": revives, "secs": run_secs, "stats": stats.duplicate(),
+	}
+
+
+func save_run() -> void:
+	if gs not in [GS.PLAY, GS.CARDS] or wave < 1 or world.cheese.gone:
+		return
+	Game.run = snapshot()
+	Game.save()
 
 
 func _clear_board() -> void:
@@ -113,6 +202,12 @@ func _clear_board() -> void:
 
 func start_wave(n: int) -> void:
 	wave = n
+	wave_start_score = score
+	wave_start_kills = kills
+	wave_start_hp = world.cheese.hp
+	for w in [5, 10, 20, 30, 50]:
+		if n >= w:
+			Game.unlock("wave%d" % w)
 	to_spawn = make_wave(n)
 	speed_mult = minf(1.45, 1.0 + 0.035 * (n - 1))
 	spawn_t = 1.7
@@ -124,6 +219,7 @@ func start_wave(n: int) -> void:
 	if boss:
 		Sfx.play("alert", -6.0)
 	_update_hud()
+	save_run()
 
 
 func make_wave(n: int) -> Array:
@@ -228,7 +324,10 @@ func set_paused(v: bool) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and gs == GS.PLAY and not Game.flag("autotest"):
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+		if gs in [GS.PLAY, GS.CARDS]:
+			save_run()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and gs == GS.PLAY and not Game.flag("autotest") and not Ads.is_busy():
 		set_paused(true)
 
 
@@ -237,6 +336,11 @@ func _on_impact(pos: Vector3, on: String) -> void:
 	world.add_shake(0.14)
 	fx.dust_ring(pos, slipper.radius)
 	fx.impact_flash(pos, slipper.radius)
+	if gs == GS.PLAY:
+		if on == "prop" and Game.add_total("china") >= 25:
+			Game.unlock("china_shop")
+		elif on == "cheese" and Game.add_total("cheese_slaps") >= 25:
+			Game.unlock("cheese_slap")
 	match on:
 		"plate":
 			Sfx.play("plate_%d" % rng.randi_range(0, 1), -4.0, rng.randf_range(0.9, 1.05))
@@ -283,6 +387,12 @@ func _on_impact(pos: Vector3, on: String) -> void:
 	if gs != GS.PLAY:
 		return
 	stats.hits += hit_list.size()
+	if hit_list.is_empty() and stun_list.is_empty():
+		_miss_streak += 1
+		if _miss_streak >= 10:
+			Game.unlock("whiff")
+	else:
+		_miss_streak = 0
 	var mult := maxi(1, n_kill)
 	for pair in results:
 		var m: Node3D = pair[0]
@@ -290,12 +400,13 @@ func _on_impact(pos: Vector3, on: String) -> void:
 		if r == "kill":
 			var pts: int = m.k["score"] * mult
 			score += pts
-			kills += 1
-			stats.kills += 1
+			_count_kill(m)
 			fx.float_text(m.position, "+%d" % pts, Color(1, 0.95, 0.6), 56)
 		elif r == "helmet":
 			Sfx.play("clang", -4.0)
 			stats.helmets += 1
+			Game.add_total("helmets")
+			Game.unlock("clang")
 			fx.float_text(m.position, Game.t("helmet_off"), Color(1, 0.85, 0.3), 48)
 	if n_kill >= 2:
 		var key := "double" if n_kill == 2 else ("triple" if n_kill == 3 else "mega")
@@ -303,9 +414,33 @@ func _on_impact(pos: Vector3, on: String) -> void:
 		Sfx.play("found", -4.0, 1.0 + 0.1 * n_kill)
 		world.add_shake(0.1)
 		stats.combo_max = maxi(stats.combo_max, n_kill)
+		for pair in [[2, "double"], [3, "triple"], [4, "mega"], [5, "penta"]]:
+			if n_kill >= pair[0]:
+				Game.unlock(pair[1])
 	if n_kill > 0:
-		hud.set_score(score)
+		_score_changed()
 	_update_hud()
+
+
+func _count_kill(m: Node3D) -> void:
+	kills += 1
+	stats.kills += 1
+	var total := Game.add_total("kills")
+	Game.unlock("first_squash")
+	for pair in [[100, "mice100"], [1000, "mice1000"], [10000, "mice10000"]]:
+		if total >= pair[0]:
+			Game.unlock(pair[1])
+	if m.kind == "king":
+		Game.unlock("king")
+		if Game.add_total("kings") >= 5:
+			Game.unlock("kings5")
+
+
+func _score_changed() -> void:
+	hud.set_score(score)
+	for pair in [[10000, "score10k"], [50000, "score50k"], [250000, "score250k"]]:
+		if score >= pair[0]:
+			Game.unlock(pair[1])
 
 
 func on_nibble(m: Node3D) -> void:
@@ -345,6 +480,10 @@ func _on_upgrade(id: String) -> void:
 			fx.crumb_burst(Vector3(0, 0.9, 0), 14, Color(1, 0.9, 0.5), 1.2)
 		"trap":
 			add_trap()
+			if traps.size() >= 5:
+				Game.unlock("trap_house")
+	if upgrades["big"] >= 4 or upgrades["quick"] >= 4:
+		Game.unlock("fully_loaded")
 	start_wave(wave + 1)
 
 
@@ -398,10 +537,11 @@ func _update_traps(dt: float) -> void:
 				if gs == GS.PLAY:
 					var pts: int = m.k["score"]
 					score += pts
-					kills += 1
-					stats.kills += 1
+					_count_kill(m)
 					stats.trap_kills += 1
-					hud.set_score(score)
+					if Game.add_total("trap_kills") >= 10:
+						Game.unlock("trapper")
+					_score_changed()
 				break
 
 
@@ -418,6 +558,11 @@ func _process(dt: float) -> void:
 		GS.MENU:
 			_demo(dt)
 		GS.PLAY:
+			run_secs += dt
+			_snap_t += dt
+			if _snap_t > 5.0:
+				_snap_t = 0.0
+				save_run()
 			if wave_running:
 				spawn_t -= dt
 				while not to_spawn.is_empty() and spawn_t <= 0.0:
@@ -431,11 +576,12 @@ func _process(dt: float) -> void:
 			if _over_t >= 0.0:
 				_over_t -= dt
 				if _over_t < 0.0:
-					hud.show_over(score, wave, _new_best)
+					hud.show_over(score, wave, _new_best, _revive_mode(), _ranks)
 					Sfx.play("defeat", -4.0)
 
 
 var _new_best := false
+var _ranks := {}
 
 
 func _update_hud() -> void:
@@ -447,7 +593,14 @@ func _wave_cleared() -> void:
 	gs = GS.CARDS
 	var bonus := int(world.cheese.hp) * wave
 	score += bonus
-	hud.set_score(score)
+	_score_changed()
+	if wave >= 3 and world.cheese.hp >= wave_start_hp - 0.001:
+		Game.unlock("untouched")
+		if wave % 5 == 0:
+			Game.unlock("boss_clean")
+	if world.cheese.hp < 5.0:
+		Game.unlock("last_crumb")
+	save_run()
 	hud.show_banner(Game.t("cleared"), Game.t("bonus") % bonus, 1.0)
 	Sfx.play("victory", -6.0)
 	get_tree().create_timer(1.7).timeout.connect(func():
@@ -472,7 +625,57 @@ func _on_eaten_out() -> void:
 	Sfx.play("sad", -4.0)
 	hud.cards_root.visible = false
 	_new_best = Game.record(score, wave)
+	# the run is over unless the player brings the cheese back (revive)
+	Game.run = {}
+	Game.save()
+	_ranks = {}
+	Net.submit({"score": score, "wave": wave, "kills": kills, "revives": revives, "secs": int(run_secs)},
+		func(ok: bool, d: Dictionary):
+			if ok:
+				_ranks = d
+				if hud.over.visible:
+					hud.set_over_ranks(d))
 	_over_t = 1.8
+
+
+## "ad": an ad brings the cheese back (Android); "free": one free revive per run where there are no ads;
+## "": no revive (early waves, or the free one is used up).
+func _revive_mode() -> String:
+	if wave < REVIVE_FROM_WAVE:
+		return ""
+	if Ads.available():
+		return "ad"
+	return "free" if revives == 0 else ""
+
+
+func _on_revive_pressed() -> void:
+	if gs != GS.OVER or _revive_mode() == "":
+		return
+	hud.set_revive_waiting(true)
+	Ads.show_for_reward(revive)
+
+
+## A fresh wedge after the cheese was eaten: the same wave starts again, score and upgrades stay.
+func revive() -> void:
+	if gs != GS.OVER:
+		return
+	hud.set_revive_waiting(false)
+	hud.over.visible = false
+	_over_t = -1.0
+	revives += 1
+	Game.add_total("revives")
+	Game.unlock("second_wind")
+	for m in mice_node.get_children():
+		fx.puff(m.position + Vector3(0, 0.1, 0), 0.8)
+		m.queue_free()
+	world.cheese.reset()
+	hud.hp_shown = 0.0
+	fx.crumb_burst(Vector3(0, 0.9, 0), 24, Color(1, 0.9, 0.5), 1.4)
+	Sfx.play("unlock", -2.0)
+	gs = GS.PLAY
+	_miss_streak = 0
+	start_wave(wave)
+	hud.show_banner(Game.t("cheese_back"), Game.t("wave_big") % wave, 1.2)
 
 
 func _separate() -> void:

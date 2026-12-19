@@ -166,6 +166,21 @@ func _run() -> void:
 		main.hud.cards_root.visible = false
 	check(main.traps.size() == 1, "mousetrap placed")
 	check(main.wave == 2, "wave 2 started")
+	check(Game.has_ach("first_squash"), "achievement: first squash")
+	# --- the run is saved: go to the menu mid-wave and continue
+	await wait(3.0)
+	var saved_score: int = main.wave_start_score
+	var saved_hp: float = main.world.cheese.hp
+	main.to_menu()
+	check(not Game.run.is_empty() and int(Game.run.wave) == 2, "run saved on the way to the menu")
+	check(main.hud.play_btn.text == Game.t("continue") and main.hud.new_btn.visible, "menu offers CONTINUE")
+	await wait(0.8)
+	await shot("11_menu_continue")
+	main._on_play()
+	check(main.gs == main.GS.PLAY and main.wave == 2, "continued at wave 2")
+	check(main.score == saved_score, "score restored (%d)" % main.score)
+	check(main.traps.size() == 1 and main.upgrades["trap"] == 1, "upgrades and trap restored")
+	check(absf(main.world.cheese.hp - saved_hp) < 0.01, "cheese restored (%.1f)" % main.world.cheese.hp)
 	# --- other upgrades
 	main.upgrades["big"] += 1
 	main.slipper.set_radius(main.BASE_RADIUS * 1.2)
@@ -225,7 +240,36 @@ func _run() -> void:
 	await wait(2.6)
 	await wait(0.8)
 	check(main.hud.over.visible, "game-over panel")
+	check(Game.run.is_empty(), "run cleared when the cheese is eaten")
+	check(main._revive_mode() == "free", "revive offered (no ads here: one free)")
+	check(main.hud.revive_btn != null and is_instance_valid(main.hud.revive_btn), "revive button")
 	await shot("09_game_over")
+	var w_over: int = main.wave
+	var s_over: int = main.score
+	main._on_revive_pressed()
+	await wait(0.3)
+	check(main.gs == main.GS.PLAY and main.wave == w_over and main.score == s_over, "revived: same wave and score")
+	check(main.world.cheese.hp >= 99.9 and not main.world.cheese.gone, "revived: fresh cheese")
+	check(Game.has_ach("second_wind"), "achievement: second helping")
+	check(not Game.run.is_empty(), "revived run is saved again")
+	await wait(1.5)
+	await shot("09b_revived")
+	main.world.cheese.eaten_out.emit()
+	await wait(3.0)
+	check(main.gs == main.GS.OVER and main._revive_mode() == "", "second game over: free revive used up")
+	check(main.hud.revive_btn == null, "no revive button the second time")
+	# --- pages
+	main.to_menu()
+	await wait(0.3)
+	main.hud.show_achievements()
+	await wait(0.6)
+	await shot("12_achievements")
+	main.hud.close_page()
+	main.hud.show_leaders()
+	await wait(2.5)
+	await shot("13_leaders")
+	main.hud.close_page()
+	L("achievements " + str(Game.ach.keys()))
 	# --- menu again, language switch
 	main.to_menu()
 	Game.lang = "ru" if Game.lang == "en" else "en"

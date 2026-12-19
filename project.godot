@@ -8,7 +8,7 @@ config/name_localized={
 "ru": "Сырная оборона"
 }
 config/description="Cheese Guard: squash the mice with a slipper before they eat the cheese"
-config/version="1.1.0"
+config/version="1.2.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 boot_splash/bg_color=Color(0.16, 0.11, 0.08, 1)
@@ -19,6 +19,8 @@ config/icon="res://assets/ui/icon.png"
 
 Game="*res://scripts/game.gd"
 Sfx="*res://scripts/sfx.gd"
+Net="*res://scripts/net.gd"
+Ads="*res://scripts/ads.gd"
 
 [display]
 
@@ -49,3 +51,7 @@ anti_aliasing/quality/msaa_3d.android=0
 environment/defaults/default_clear_color=Color(0.16, 0.11, 0.08, 1)
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/size.mobile=2048
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/balls_ads/plugin.cfg")

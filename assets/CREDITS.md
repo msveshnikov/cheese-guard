@@ -12,3 +12,8 @@ this repository (`blender/scripts/*.py`, numpy textures, Godot GDScript).
 ## Font — SIL Open Font License 1.1
 
 - Rubik — Hubert & Fischer (google/fonts), `fonts/OFL-Rubik.txt`
+
+## Music — made with Suno for this game
+
+- `assets/music/menu_1.mp3`, `menu_2.mp3`: "Cheese Guard — Kitchen Tiptoe" (title screen)
+- `assets/music/game_1.mp3`, `game_2.mp3`: "Cheese Guard — Slipper Panic" (gameplay)

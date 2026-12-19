@@ -28,7 +28,6 @@
   synthesized in `sfx.gd` at start-up. Font: Rubik (OFL), covers Cyrillic.
 - **Web/Android** use the Compatibility renderer; desktop uses Mobile (same as the other games).
 - **APK** is debug-signed (no release key on this server).
-- **Music**: Suno tracks made on request ("Kitchen Tiptoe" for the menu, "Slipper Panic" for play);
-  downloading needs Suno credits, so the user downloads them into `assets/music/` (`menu_1.mp3`,
-  `game_1.mp3`). `sfx.gd` plays any `menu_*` / `game_*` `.ogg|.mp3` it finds; without them the game is silent
-  apart from effects.
+- **Music**: Suno tracks made on request, downloaded by the user: "Kitchen Tiptoe" (`menu_1/2.mp3`, title
+  screen) and "Slipper Panic" (`game_1/2.mp3`, play). `sfx.gd` plays a random `menu_*` / `game_*` track
+  and moves to another when it ends; `--autotest` keeps music off.

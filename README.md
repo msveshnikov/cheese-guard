@@ -15,7 +15,7 @@ cheese away. 3D arcade, endless waves, EN / RU. Godot 4.8 + Blender, every asset
 - Mouse or touch, landscape or portrait, title screen with an attract mode.
 - A warm, saturated look: AgX tone mapping, glow, sky reflections, rim light, vignette; a ginger cat
   asleep on a cushion, a plant, a rug, chairs around the table.
-- Music: Suno tracks in `assets/music/` (`menu_*` plays on the title screen, `game_*` in play; any
+- Music made with Suno in `assets/music/`: "Kitchen Tiptoe" on the menu, "Slipper Panic" in play (`menu_*` plays on the title screen, `game_*` in play; any
   `.ogg`/`.mp3` with those prefixes is picked up).
 
 Download: [latest release](https://github.com/msveshnikov/cheese-guard/releases/latest) (Windows `.exe`, Android `.apk`).

@@ -55,7 +55,7 @@ const TEXT := {
 	"up_shock": ["Shockwave", "Ударная волна"],
 	"up_shock_d": ["Every slam stuns mice around it", "Каждый удар оглушает мышей вокруг"],
 	"level": ["level %d", "уровень %d"],
-	"credits": ["Made with Godot and Blender · sounds by Kenney (CC0)", "Сделано на Godot и Blender · звуки Kenney (CC0)"],
+	"credits": ["Made with Godot and Blender · sounds by Kenney (CC0) · music made with Suno", "Сделано на Godot и Blender · звуки Kenney (CC0) · музыка создана в Suno"],
 }
 
 

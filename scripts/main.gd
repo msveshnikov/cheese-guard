@@ -601,6 +601,9 @@ func _wave_cleared() -> void:
 	if world.cheese.hp < 5.0:
 		Game.unlock("last_crumb")
 	save_run()
+	# the run goes to the leaderboard after every cleared wave (the server keeps each player's best),
+	# so a long saved run shows up without waiting for a game over
+	_submit(false)
 	hud.show_banner(Game.t("cleared"), Game.t("bonus") % bonus, 1.0)
 	Sfx.play("victory", -6.0)
 	get_tree().create_timer(1.7).timeout.connect(func():
@@ -629,13 +632,18 @@ func _on_eaten_out() -> void:
 	Game.run = {}
 	Game.save()
 	_ranks = {}
-	Net.submit({"score": score, "wave": wave, "kills": kills, "revives": revives, "secs": int(run_secs)},
+	_submit(true)
+	_over_t = 1.8
+
+
+## Sends the run's score; `final` = the cheese was eaten (only those count as games played on the server).
+func _submit(final: bool) -> void:
+	Net.submit({"score": score, "wave": wave, "kills": kills, "revives": revives, "secs": int(run_secs), "final": final},
 		func(ok: bool, d: Dictionary):
-			if ok:
+			if ok and final and gs == GS.OVER:
 				_ranks = d
 				if hud.over.visible:
 					hud.set_over_ranks(d))
-	_over_t = 1.8
 
 
 ## "ad": an ad brings the cheese back (Android); "free": one free revive per run where there are no ads;

@@ -57,7 +57,7 @@ open up the holes inside. Clear a wave to win back some cheese and pick an upgra
 **Your run is saved.** Leave for the menu or close the game at wave 22, and CONTINUE brings you back to
 wave 22 with your score, upgrades and the cheese as it was. A run ends only when the mice eat the cheese,
 and even then (from wave 3) you can bring the cheese back: on Android by watching an ad, as many times
-as you like; on the web and Windows once per run. Every finished run goes to the **online leaderboard**
+as you like; on the web and Windows once per run. The run goes to the **online leaderboard** after every cleared wave and at the end
 (today, this week, all time), under a random funny name you can change.
 
 | Combo | |

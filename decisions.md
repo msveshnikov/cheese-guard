@@ -48,3 +48,6 @@
   camera distance is fitted so the table stays on screen at every angle of the sway.
 - **Richer kitchen**: Windsor chairs (turned legs, spindles, cushions), yarn basket, milk bowl, apple crate,
   plate shelf and a clock.
+- **1.2.1**: the score is sent after every cleared wave too (`final: false`; the server keeps the best run
+  and counts only final ones as games), so a long saved run is on the leaderboard without a game over.
+  The offline queue keeps the last 10 entries.

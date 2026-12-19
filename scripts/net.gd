@@ -79,7 +79,7 @@ func submit(entry: Dictionary, cb := Callable()) -> void:
 			cb.call(false, {})
 		return
 	if Game.key == "":
-		Game.pending.append(entry)
+		_queue(entry)
 		Game.save()
 		hello()
 		if cb.is_valid():
@@ -90,8 +90,7 @@ func submit(entry: Dictionary, cb := Callable()) -> void:
 	body.ach = Game.ach_ids()
 	request(HTTPClient.METHOD_POST, "/score", body, func(ok: bool, d: Dictionary):
 		if not ok and d.is_empty():
-			Game.pending.append(entry)
-			Game.save()
+			_queue(entry)
 		elif ok:
 			for per in ["day", "week", "all"]:
 				var r = d.get(per)
@@ -99,6 +98,14 @@ func submit(entry: Dictionary, cb := Callable()) -> void:
 					Game.unlock("top10")
 		if cb.is_valid():
 			cb.call(ok, d))
+
+
+## Keeps a score made offline for later; only the last few (the run's score only grows).
+func _queue(entry: Dictionary) -> void:
+	Game.pending.append(entry)
+	while Game.pending.size() > 10:
+		Game.pending.pop_front()
+	Game.save()
 
 
 func _flush() -> void:

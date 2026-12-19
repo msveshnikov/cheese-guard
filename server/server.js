@@ -228,7 +228,8 @@ function score(body) {
   }
   const now = Date.now();
   if (sc > 0) q.addScore.run(p.id, sc, wave, kills, revives, secs, now);
-  q.games.run(now, p.id);
+  // mid-run updates (after each cleared wave) are sent with final=false and are not games played
+  if (body.final !== false) q.games.run(now, p.id);
   if (body.ach) mergeAch(q.byKey.get(p.key), body.ach);
   const out = { ok: true };
   for (const per of ['day', 'week', 'all']) {

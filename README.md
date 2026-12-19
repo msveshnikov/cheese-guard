@@ -198,7 +198,7 @@ The Android preset uses the gradle build (the AdMob plugin needs it). The templa
 `tools/setup_android_build.sh` unpacks it into `android/build` and patches it for this aarch64 server
 (Debian `aapt2`, build-tools 36.1.0, compile/target SDK 34 because Debian aapt2 cannot read android-35/36).
 For Google Play build on a regular PC with SDK 36.
-The ad plugin is the Balls one (`addons/balls_ads`, Balls' AdMob app id and ad unit, see `scripts/ads.gd`).
+The ad plugin is the Balls one (`addons/balls_ads`), with Cheese Guard's own AdMob app id patched into its AAR manifest and its own interstitial unit, see `scripts/ads.gd`.
 
 ## Build & deploy
 

@@ -1,11 +1,12 @@
 extends Node
 ## Autoload "Ads": fullscreen AdMob ads on Android through the BallsAds plugin (addons/balls_ads, the AAR from
-## the Balls project, with the Balls AdMob app id in its manifest). Used only on request: after the cheese is
-## eaten the player may watch an ad to get a fresh wedge and go on (show_for_reward). No-op elsewhere.
-## To switch to Cheese Guard's own ad unit later: change UNIT here, and the app id in the plugin's manifest
-## (rebuild the AAR from the Balls android_plugin/ with the new APPLICATION_ID).
+## the Balls project). Used only on request: after the cheese is eaten the player may watch an ad to get a
+## fresh wedge and go on (show_for_reward). No-op elsewhere.
+## Cheese Guard has its own AdMob app "Cheese Guard" (ca-app-pub-1351673544337847~3089053835). Its app id is
+## patched into the AndroidManifest.xml inside addons/balls_ads/bin/BallsAds-release.aar (plain XML in the
+## zip); re-patch it if the AAR is ever copied again from Balls.
 
-const UNIT := "ca-app-pub-1351673544337847/5254209939"   # Balls' interstitial unit
+const UNIT := "ca-app-pub-1351673544337847/8149808824"   # Cheese Guard's interstitial unit "Revive interstitial"
 const REWARD_WAIT := 8.0   # how long show_for_reward waits for an ad to load before giving the reward anyway
 
 var _ads: Object

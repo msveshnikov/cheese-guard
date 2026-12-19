@@ -180,6 +180,53 @@ func dust_ring(pos: Vector3, r: float, col := Color(1.0, 0.95, 0.85, 0.7)) -> vo
 	tw.chain().tween_callback(m.queue_free)
 
 
+## Cartoon "whack" at the slipper's landing: a flat star flash and dust puffs thrown sideways.
+func impact_flash(pos: Vector3, r: float, power := 1.0) -> void:
+	var star := MeshInstance3D.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 12
+	for i in n * 2:
+		var a0 := TAU * i / (n * 2.0)
+		var a1 := TAU * (i + 1) / (n * 2.0)
+		var r0 := 1.0 if i % 2 == 0 else 0.45
+		var r1 := 0.45 if i % 2 == 0 else 1.0
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(Vector3(cos(a1) * r1, 0, sin(a1) * r1))
+		st.add_vertex(Vector3(cos(a0) * r0, 0, sin(a0) * r0))
+	star.mesh = st.commit()
+	var mat := _unshaded(Color(1.0, 0.97, 0.75, 0.85))
+	star.material_override = mat
+	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(star)
+	star.position = pos + Vector3(0, 0.03, 0)
+	star.rotation.y = rng.randf() * TAU
+	star.scale = Vector3.ONE * r * 0.5
+	var tw := star.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(star, "scale", Vector3.ONE * r * 1.7 * power, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.22).set_delay(0.04)
+	tw.chain().tween_callback(star.queue_free)
+	for i in 10:
+		var m := MeshInstance3D.new()
+		m.mesh = _puff_mesh
+		var pm := _unshaded(Color(1, 0.96, 0.9, 0.75))
+		m.material_override = pm
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		var a := TAU * i / 10.0 + rng.randf() * 0.3
+		var dirv := Vector3(cos(a), 0.15, sin(a))
+		m.position = pos + dirv * r * 0.7 + Vector3(0, 0.05, 0)
+		m.scale = Vector3.ONE * 0.1
+		var t2 := m.create_tween()
+		t2.set_parallel(true)
+		t2.tween_property(m, "position", pos + dirv * r * (1.6 + rng.randf() * 0.5) * power + Vector3(0, 0.15, 0), 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		t2.tween_property(m, "scale", Vector3.ONE * rng.randf_range(0.14, 0.24) * power, 0.4)
+		t2.tween_property(pm, "albedo_color:a", 0.0, 0.42).set_delay(0.12)
+		t2.chain().tween_callback(m.queue_free)
+
+
 func crumb_burst(pos: Vector3, n: int, col := Color(1.0, 0.85, 0.45), power := 1.0) -> void:
 	for i in n:
 		if crumbs.size() > 120:

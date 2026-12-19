@@ -17,9 +17,18 @@
 - **No blood**: a squashed mouse goes flat, sees stars, poofs and leaves a little ghost with a halo.
 - **Hidden mice**: a silhouette overlay (`depth_test_inverted`) shows mice behind the cheese, and a slam
   landing on top of the cheese also hits at the floor point under the cursor.
-- **Camera** is fitted to the round table for any aspect (portrait looks down more steeply).
+- **Camera** is fitted to the table ellipse for any aspect; portrait turns the view 90° so the long axis of
+  the oval runs up the screen, and looks down more steeply.
+- **1.1 visual pass** (after "too primitive"): oval table 12.8 × 9 (was a round one), tablecloth skirt with
+  folds, rug, cat, plant; props on the table (teapot, cup, jam, salt & pepper, bread board, napkin) that
+  mice steer around and that the slipper lands on (`obstacles` in the layout JSON). Lighting: AgX,
+  glow, saturation 1.28, sky reflections, a cool rim light, vignette, glossy fur material with rim.
+  Slam = star flash + puff ring.
 - **Sounds**: Kenney CC0 interface/impact samples copied from the Gomoku project, cartoon sounds
   synthesized in `sfx.gd` at start-up. Font: Rubik (OFL), covers Cyrillic.
 - **Web/Android** use the Compatibility renderer; desktop uses Mobile (same as the other games).
 - **APK** is debug-signed (no release key on this server).
-- **Music**: none yet. `sfx.gd` plays any `assets/music/menu_*.ogg|mp3` and `game_*.ogg|mp3` it finds (Suno tracks were not generated without asking, they spend the user's credits).
+- **Music**: Suno tracks made on request ("Kitchen Tiptoe" for the menu, "Slipper Panic" for play);
+  downloading needs Suno credits, so the user downloads them into `assets/music/` (`menu_1.mp3`,
+  `game_1.mp3`). `sfx.gd` plays any `menu_*` / `game_*` `.ogg|.mp3` it finds; without them the game is silent
+  apart from effects.

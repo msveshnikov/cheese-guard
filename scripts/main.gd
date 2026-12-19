@@ -236,9 +236,12 @@ func _notification(what: int) -> void:
 func _on_impact(pos: Vector3, on: String) -> void:
 	world.add_shake(0.14)
 	fx.dust_ring(pos, slipper.radius)
+	fx.impact_flash(pos, slipper.radius)
 	match on:
 		"plate":
 			Sfx.play("plate_%d" % rng.randi_range(0, 1), -4.0, rng.randf_range(0.9, 1.05))
+		"prop":
+			Sfx.play("plate_%d" % rng.randi_range(0, 1), -2.0, rng.randf_range(0.7, 0.85))
 		"cheese":
 			Sfx.play("soft", -2.0, 0.8)
 			fx.crumb_burst(pos + Vector3(0, 0.03, 0), 6)
@@ -249,7 +252,7 @@ func _on_impact(pos: Vector3, on: String) -> void:
 	var shock_r: float = slipper.radius * (1.8 + 0.45 * upgrades["shock"]) if upgrades["shock"] > 0 else 0.0
 	# landing on top of the cheese also counts at the floor point the player aimed at
 	# (mice gnawing behind the cheese are hidden by it and only show as silhouettes)
-	var gp: Vector3 = _slam_pick.get("ground", pos) if on == "cheese" else pos
+	var gp: Vector3 = _slam_pick.get("ground", pos) if on in ["cheese", "prop"] else pos
 	_slam_pick = {}
 	for m in alive_mice():
 		var d := minf(Vector2(m.position.x - pos.x, m.position.z - pos.z).length(),
@@ -349,11 +352,13 @@ func add_trap() -> void:
 	var pos := Vector3.ZERO
 	for i in 40:
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(2.2, 3.7)
-		pos = Vector3(cos(a) * r, 0.005, sin(a) * r)
-		var ok := true
+		pos = world.rim_point(a, -rng.randf_range(1.2, 2.4)) + Vector3(0, 0.005, 0)
+		var ok := Vector2(pos.x, pos.z).length() > 2.2
 		for t in traps:
 			if t.node.position.distance_to(pos) < 1.0:
+				ok = false
+		for ob in world.obstacles:
+			if Vector2(pos.x - ob[0], pos.z - ob[1]).length() < ob[2] + 0.5:
 				ok = false
 		if ok:
 			break

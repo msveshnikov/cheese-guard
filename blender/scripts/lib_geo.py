@@ -137,6 +137,27 @@ class Part:
         self.paint(faces, color, mi)
         return faces
 
+    def lathe(self, prof, color, center=(0, 0, 0), segs=32, mi=0, scale=(1, 1)):
+        """Surface of revolution around Z through `center`; prof = [(r, z), ...] (open profile)."""
+        C = Vector(center)
+        rings = []
+        for (r, z) in prof:
+            ring = []
+            for k in range(segs):
+                a = 2 * math.pi * k / segs
+                ring.append(self.bm.verts.new(C + Vector((max(r, 1e-4) * math.cos(a) * scale[0],
+                                                          max(r, 1e-4) * math.sin(a) * scale[1], z))))
+            rings.append(ring)
+        faces = []
+        for i in range(len(prof) - 1):
+            for k in range(segs):
+                a, b = rings[i][k], rings[i][(k + 1) % segs]
+                c, d = rings[i + 1][(k + 1) % segs], rings[i + 1][k]
+                faces.append(self.bm.faces.new((a, b, c, d)))
+        self.bm.normal_update()
+        self.paint(faces, color, mi)
+        return set(faces)
+
     def box(self, lo, hi, color, mi=0):
         lo, hi = Vector(lo), Vector(hi)
         r = bmesh.ops.create_cube(self.bm, size=1.0)

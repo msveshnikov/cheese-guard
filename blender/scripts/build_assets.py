@@ -210,7 +210,8 @@ def build_plate():
 
 # ====================================================================== kitchen
 FLOOR_Z = -3.2
-TABLE_R = 4.6
+TABLE_RX = 6.4
+TABLE_RY = 4.5
 
 
 def build_kitchen():
@@ -318,28 +319,29 @@ def build_kitchen():
         cu.paint(faces, (0.95, 0.55, 0.45))
     cu.obj("curtains", [G.mat("curtain", (0.96, 0.6, 0.5), rough=0.9)], parent=root)
 
-    # table: tablecloth (top + wavy skirt) and wooden pedestal
+    # table: oval tablecloth (top + wavy skirt), two wooden pedestals
+    def er(a, add=0.0):
+        return 1.0 / math.sqrt((math.cos(a) / TABLE_RX) ** 2 + (math.sin(a) / TABLE_RY) ** 2) + add
+
     tc = G.Part()
-    seg = 96
+    seg = 128
     ctr = tc.bm.verts.new((0, 0, 0.004))
-    ring_top = [tc.bm.verts.new((TABLE_R * math.cos(2 * math.pi * k / seg), TABLE_R * math.sin(2 * math.pi * k / seg), 0.004))
-                for k in range(seg)]
+    ring_top = [tc.bm.verts.new((er(2 * math.pi * k / seg) * math.cos(2 * math.pi * k / seg),
+                                 er(2 * math.pi * k / seg) * math.sin(2 * math.pi * k / seg), 0.004)) for k in range(seg)]
     faces = []
     for k in range(seg):
-        f = tc.bm.faces.new((ctr, ring_top[k], ring_top[(k + 1) % seg]))
-        faces.append(f)
-    # rounded edge + skirt
-    prof = [(TABLE_R + 0.05, -0.03), (TABLE_R + 0.08, -0.12)]
+        faces.append(tc.bm.faces.new((ctr, ring_top[k], ring_top[(k + 1) % seg])))
+    prof = [(0.05, -0.03), (0.08, -0.12)]
     for i in range(1, 9):
         t = i / 8
-        prof.append((TABLE_R + 0.08 + 0.32 * t ** 1.5, -0.12 - 1.1 * t))
+        prof.append((0.08 + 0.32 * t ** 1.5, -0.12 - 1.2 * t))
     rings = [ring_top]
-    for (r, z) in prof:
+    for (dr, z) in prof:
         ring = []
         for k in range(seg):
             a = 2 * math.pi * k / seg
-            depth = max(0.0, -z - 0.15) / 1.0
-            rr = r + 0.13 * depth * math.sin(a * 14)
+            depth = max(0.0, -z - 0.15)
+            rr = er(a, dr) + 0.13 * depth * math.sin(a * 22)
             ring.append(tc.bm.verts.new((rr * math.cos(a), rr * math.sin(a), z)))
         rings.append(ring)
     for i in range(len(rings) - 1):
@@ -347,6 +349,7 @@ def build_kitchen():
             faces.append(tc.bm.faces.new((rings[i][k], rings[i + 1][k], rings[i + 1][(k + 1) % seg], rings[i][(k + 1) % seg])))
     tc.bm.normal_update()
     bmesh.ops.recalc_face_normals(tc.bm, faces=faces)
+    perim = 2 * math.pi * math.sqrt((TABLE_RX ** 2 + TABLE_RY ** 2) / 2)
     for f in faces:
         for l in f.loops:
             co = l.vert.co
@@ -354,34 +357,184 @@ def build_kitchen():
                 l[tc.uv].uv = (co.x / 2.4, co.y / 2.4)
             else:
                 a = math.atan2(co.y, co.x)
-                l[tc.uv].uv = (a * TABLE_R / 2.4, (co.z - 0.0) / 2.4 + 0.004)
-    # fix the seam for the skirt (u jumps at +-pi): duplicate-free approach = accept, texture is periodic at 2*pi*R/2.4
+                l[tc.uv].uv = (a / (2 * math.pi) * round(perim / 2.4), co.z / 2.4 + 0.004)
     tc.paint(faces, (1, 1, 1))
     tc.obj("tablecloth", [G.mat("gingham", tex="gingham.png", rough=0.85)], parent=root, sharp_angle=70)
     pd = G.Part()
-    f = pd.cyl((0, 0, FLOOR_Z), (0, 0, -0.15), 0.42, 0.42, (1, 1, 1), segs=24)
-    f |= pd.cyl((0, 0, FLOOR_Z), (0, 0, FLOOR_Z + 0.35), 1.7, 1.2, (1, 1, 1), segs=32)
-    f |= pd.cyl((0, 0, FLOOR_Z + 0.35), (0, 0, FLOOR_Z + 1.0), 0.7, 0.42, (1, 1, 1), segs=24)
+    f = set()
+    for px in (-2.8, 2.8):
+        f |= pd.cyl((px, 0, FLOOR_Z), (px, 0, -0.15), 0.42, 0.42, (1, 1, 1), segs=24)
+        f |= pd.cyl((px, 0, FLOOR_Z), (px, 0, FLOOR_Z + 0.35), 1.5, 1.1, (1, 1, 1), segs=32)
+        f |= pd.cyl((px, 0, FLOOR_Z + 0.35), (px, 0, FLOOR_Z + 1.0), 0.7, 0.42, (1, 1, 1), segs=24)
     pd.box_uv(f, 2.0)
     pd.obj("pedestal", [G.mat("wood", tex="wood.png", rough=0.45)], parent=root, sharp_angle=40)
-    # a chair hint on the floor (seat + legs), at the far side
+    # oval rug under the table
+    rg = G.Part()
+    rseg = 96
+    c0 = rg.bm.verts.new((0, 0, FLOOR_Z + 0.02))
+    rv = [rg.bm.verts.new((TABLE_RX * 1.45 * math.cos(2 * math.pi * k / rseg), TABLE_RY * 1.6 * math.sin(2 * math.pi * k / rseg),
+                           FLOOR_Z + 0.02)) for k in range(rseg)]
+    rf = [rg.bm.faces.new((c0, rv[k], rv[(k + 1) % rseg])) for k in range(rseg)]
+    for fc in rf:
+        for l in fc.loops:
+            co = l.vert.co
+            l[rg.uv].uv = (0.5 + co.x / (TABLE_RX * 2.9), 0.5 + co.y / (TABLE_RY * 3.2))
+    rg.paint(rf, (1, 1, 1))
+    rg.obj("rug", [G.mat("rug", tex="rug.png", rough=0.95)], parent=root, smooth=False)
+    # chairs at the far side and the ends
     ch = G.Part()
     cf = set()
-    for (cx, cy, rz) in ((-7.6, 3.2, 0.6), (7.4, 4.2, -0.5)):
+    for (cx, cy, rz) in ((-8.9, 1.2, 1.35), (8.9, 0.8, -1.35), (-3.0, 6.6, 0.1), (3.2, 6.6, -0.1)):
         Rz = Matrix.Rotation(rz, 3, "Z")
-        def P(x, y, z):
+        def P(x, y, z, Rz=Rz, cx=cx, cy=cy):
             return Rz @ Vector((x, y, z)) + Vector((cx, cy, 0))
         seat_z = FLOOR_Z + 1.9
         for (lx, ly) in ((-0.9, -0.9), (0.9, -0.9), (-0.9, 0.9), (0.9, 0.9)):
             cf |= ch.cyl(P(lx, ly, FLOOR_Z), P(lx, ly, seat_z), 0.1, 0.12, (1, 1, 1), segs=10)
         cf |= ch.cyl(P(0, 0, seat_z), P(0, 0, seat_z + 0.18), 1.15, 1.15, (1, 1, 1), segs=28)
-        for (lx) in (-0.8, 0.8):
+        for lx in (-0.8, 0.8):
             cf |= ch.cyl(P(lx, 0.95, seat_z), P(lx, 1.0, seat_z + 2.6), 0.08, 0.08, (1, 1, 1), segs=8)
         for zz in (seat_z + 1.4, seat_z + 2.5):
             cf |= ch.cyl(P(-0.85, 1.0, zz), P(0.85, 1.0, zz), 0.12, 0.12, (1, 1, 1), segs=8)
     ch.box_uv(cf, 2.0)
     ch.obj("chairs", [G.mat("wood", tex="wood.png", rough=0.45)], parent=root, sharp_angle=45)
+    build_cat(root, (-9.6, -4.2), 0.5)
+    build_plant(root, (9.6, -4.6))
     return root
+
+
+
+# ====================================================================== table props, cat, plant
+# Godot (x, z) positions; obstacles for the mice: [x, z, radius, height]
+PROP_OBSTACLES = []
+
+
+def gpos(x, z):
+    return Vector((x, -z, 0))
+
+
+def dots(base, dot, nu=8, nv=6, k=0.82):
+    def f(co, nrm):
+        u = math.atan2(co.y - f.c.y, co.x - f.c.x)
+        v = co.z
+        return dot if math.sin(u * nu) * math.sin(v * nv * 6.0) > k else base
+    return f
+
+
+def build_props():
+    root = G.empty("props")
+    p = G.Part()
+    # teapot
+    c = gpos(-4.3, -1.9)
+    f = dots((0.12, 0.62, 0.62), (1, 1, 1), 7, 3, 0.7)
+    f.c = c
+    p.lathe([(0.0, 0.0), (0.42, 0.0), (0.6, 0.22), (0.66, 0.5), (0.58, 0.8), (0.36, 0.95), (0.3, 0.97)], f, c, 40)
+    p.lathe([(0.32, 0.95), (0.33, 1.0), (0.22, 1.1), (0.08, 1.15), (0.0, 1.16)], (0.12, 0.62, 0.62), c, 32)
+    p.sphere(c + Vector((0, 0, 1.22)), (0.09, 0.09, 0.08), (1, 1, 1), segs=(12, 8))
+    sp = [c + Vector((0.5 + 0.45 * t, 0, 0.35 + 0.55 * t * t + 0.1 * t)) for t in [i / 8 for i in range(9)]]
+    p.tube(sp, [0.13 - 0.07 * i / 8 for i in range(9)], (0.12, 0.62, 0.62), segs=10)
+    hd = [c + Vector((-0.55 - 0.38 * math.sin(t * math.pi), 0, 0.82 - 0.5 * t)) for t in [i / 10 for i in range(11)]]
+    p.tube(hd, [0.065] * 11, (0.12, 0.62, 0.62), segs=8)
+    PROP_OBSTACLES.append([-4.3, -1.9, 0.72, 1.2])
+    # cup and saucer
+    c = gpos(4.6, 1.5)
+    p.lathe([(0.0, 0.0), (0.42, 0.0), (0.62, 0.07), (0.64, 0.09), (0.6, 0.095), (0.42, 0.05), (0.0, 0.05)],
+            lambda co, n: (0.16, 0.3, 0.75) if math.hypot(co.x - c.x, co.y - c.y) > 0.55 else (0.98, 0.97, 0.94), c, 40)
+    cc = c + Vector((0, 0, 0.05))
+    p.lathe([(0.0, 0.0), (0.22, 0.0), (0.32, 0.1), (0.36, 0.42), (0.35, 0.46), (0.32, 0.44), (0.29, 0.14), (0.0, 0.12)],
+            lambda co, n: (0.16, 0.3, 0.75) if co.z > cc.z + 0.39 else (0.98, 0.97, 0.94), cc, 36)
+    p.lathe([(0.0, 0.36), (0.31, 0.36)], (0.45, 0.22, 0.08), cc, 24)
+    hd = [cc + Vector((0.34 + 0.2 * math.sin(t * math.pi), 0, 0.36 - 0.24 * t)) for t in [i / 10 for i in range(11)]]
+    p.tube(hd, [0.035] * 11, (0.98, 0.97, 0.94), segs=8)
+    PROP_OBSTACLES.append([4.6, 1.5, 0.6, 0.5])
+    # jam jar with a cloth lid
+    c = gpos(4.0, -2.3)
+    p.lathe([(0.0, 0.0), (0.32, 0.0), (0.36, 0.08), (0.36, 0.62), (0.3, 0.7), (0.3, 0.78)],
+            lambda co, n: (0.98, 0.92, 0.75) if 0.22 < co.z - c.z < 0.48 else (0.62, 0.04, 0.12), c, 36)
+    f = dots((0.98, 0.78, 0.15), (1, 1, 1), 9, 4, 0.6)
+    f.c = c
+    p.lathe([(0.44, 0.66), (0.4, 0.74), (0.36, 0.82), (0.25, 0.86), (0.0, 0.87)], f, c, 36)
+    p.lathe([(0.315, 0.74), (0.33, 0.76), (0.315, 0.78)], (0.85, 0.2, 0.2), c, 24)
+    PROP_OBSTACLES.append([4.0, -2.3, 0.45, 0.85])
+    # salt and pepper
+    for (dx, col) in ((-0.22, (0.97, 0.97, 0.95)), (0.22, (0.22, 0.2, 0.2))):
+        c = gpos(-5.0 + dx, 1.3)
+        p.lathe([(0.0, 0.0), (0.16, 0.0), (0.18, 0.08), (0.17, 0.34), (0.145, 0.42)], col, c, 20)
+        p.lathe([(0.145, 0.42), (0.15, 0.46), (0.12, 0.54), (0.0, 0.56)], (0.78, 0.8, 0.84), c, 20)
+    PROP_OBSTACLES.append([-5.0, 1.3, 0.48, 0.55])
+    # bread board with a loaf and slices
+    c = gpos(0.9, -3.3)
+    p.box(c + Vector((-0.85, -0.42, 0.0)), c + Vector((0.85, 0.42, 0.08)), (0.66, 0.42, 0.22))
+    p.sphere(c + Vector((-0.12, 0, 0.27)), (0.55, 0.26, 0.21), lambda co, n: (0.72, 0.4, 0.13) if n.z > 0.2 else (0.85, 0.55, 0.22),
+             segs=(28, 14), deform=lambda v: Vector((v.x, v.y, v.z + 0.035 * max(0, math.sin(v.x * 26)) * (v.z > 0))))
+    for i in range(3):
+        x = 0.48 + i * 0.1
+        p.box(c + Vector((x, -0.22, 0.08)), c + Vector((x + 0.05, 0.22, 0.42 - i * 0.03)), (0.96, 0.87, 0.62))
+    PROP_OBSTACLES.append([0.9, -3.3, 0.8, 0.5])
+    # napkin with fork and knife (flat, no obstacle)
+    c = gpos(-2.4, 3.4)
+    R = Matrix.Rotation(0.25, 3, "Z")
+    napkin = p.box(Vector((-0.5, -0.5, 0.0)), Vector((0.5, 0.5, 0.02)), (0.99, 0.8, 0.3))
+    fork = p.box(Vector((-0.12, -0.45, 0.02)), Vector((-0.06, 0.45, 0.04)), (0.82, 0.84, 0.88))
+    knife = p.box(Vector((0.08, -0.45, 0.02)), Vector((0.16, 0.45, 0.04)), (0.82, 0.84, 0.88))
+    for fc in napkin | fork | knife:
+        pass
+    vs = {v for fc in napkin | fork | knife for v in fc.verts}
+    for v in vs:
+        v.co = R @ v.co + c
+    p.bm.normal_update()
+    p.obj("props_mesh", [G.mat("vcol_glossy", vcol=True, rough=0.3)], parent=root, sharp_angle=50)
+    return root
+
+
+def build_cat(root, pos, rot):
+    """A ginger cat asleep on a cushion (it sleeps through the whole mouse invasion)."""
+    c = Vector((pos[0], pos[1], FLOOR_Z))
+    p = G.Part()
+    p.lathe([(0.0, 0.0), (1.4, 0.0), (1.55, 0.15), (1.5, 0.32), (1.2, 0.4), (0.0, 0.36)], (0.55, 0.3, 0.7), c, 40)
+    top = c + Vector((0, 0, 0.36))
+
+    def tabby(co, n):
+        a = math.atan2(co.y - top.y, co.x - top.x)
+        light = n.z < -0.2
+        if light:
+            return (0.98, 0.9, 0.78)
+        return (0.85, 0.42, 0.12) if math.sin(a * 11 + co.z * 6) > 0.3 else (0.98, 0.6, 0.22)
+    p.sphere(top + Vector((0, 0, 0.42)), (1.0, 0.8, 0.48), tabby, segs=(32, 18))
+    hc = top + Vector((0.75, -0.45, 0.45))
+    p.sphere(hc, (0.42, 0.4, 0.36), (0.98, 0.6, 0.22), segs=(24, 14))
+    p.sphere(hc + Vector((0.12, -0.28, -0.08)), (0.2, 0.14, 0.13), (0.99, 0.92, 0.82), segs=(14, 10))
+    p.sphere(hc + Vector((0.12, -0.39, -0.03)), (0.045, 0.035, 0.035), (0.95, 0.45, 0.5), segs=(8, 6))
+    for s in (-1, 1):
+        base = hc + Vector((s * 0.22 + 0.05, 0.02, 0.26))
+        p.cyl(base, base + Vector((s * 0.08, 0.02, 0.26)), 0.13, 0.01, (0.98, 0.6, 0.22), segs=10)
+        e = hc + Vector((s * 0.15 + 0.08, -0.33, 0.07))
+        p.box(e + Vector((-0.08, -0.01, -0.012)), e + Vector((0.08, 0.01, 0.012)), (0.15, 0.08, 0.05))
+    tl = [top + Vector((0.95 * math.cos(t), 0.85 * math.sin(t), 0.15)) for t in [math.radians(-80 - i * 14) for i in range(14)]]
+    p.tube(tl, [0.17 - 0.006 * i for i in range(14)], (0.9, 0.48, 0.15), segs=10)
+    o = p.obj("cat", [G.mat("vcol_soft", vcol=True, rough=0.8)], parent=root)
+    o.rotation_euler = (0, 0, 0)
+    G.empty("cat_zzz", loc=hc + Vector((0.1, 0, 0.7)), parent=root)
+
+
+def build_plant(root, pos):
+    c = Vector((pos[0], pos[1], FLOOR_Z))
+    p = G.Part()
+    p.lathe([(0.0, 0.0), (0.7, 0.0), (0.95, 1.4), (1.05, 1.45), (1.05, 1.65), (0.9, 1.65), (0.0, 1.55)],
+            lambda co, n: (0.32, 0.18, 0.1) if co.z - c.z > 1.58 else (0.78, 0.38, 0.22), c, 32)
+    rnd = random.Random(5)
+    for i in range(11):
+        a = i * 2.4
+        tilt = rnd.uniform(0.5, 1.1)
+        L = rnd.uniform(1.4, 2.2)
+        base = c + Vector((0, 0, 1.6))
+        d = Vector((math.cos(a) * math.sin(tilt), math.sin(a) * math.sin(tilt), math.cos(tilt)))
+        stem = [base + d * L * t + Vector((0, 0, -0.5 * t * t * math.sin(tilt))) for t in [k / 6 for k in range(7)]]
+        p.tube(stem, [0.04] * 7, (0.25, 0.5, 0.2), segs=6, cap=False)
+        tip = stem[-1]
+        p.sphere(tip, (0.55, 0.28, 0.04), lambda co, n: (0.2, 0.62, 0.28) if n.z > 0 else (0.15, 0.45, 0.2),
+                 segs=(16, 8), rot=(0.3 * math.cos(a), -0.6 * math.sin(tilt), a))
+    p.obj("plant", [G.mat("vcol_soft", vcol=True, rough=0.8)], parent=root)
 
 
 # ====================================================================== mice
@@ -643,6 +796,13 @@ def main():
         k = build_kitchen()
         G.export_glb(k, "kitchen")
         G.delete_tree(k)
+    PROP_OBSTACLES.clear()
+    pr = build_props()
+    if want("kitchen") or want("props"):
+        G.export_glb(pr, "props")
+        if RENDER:
+            render_preview([pr], os.path.join(G.ROOT, "renders", "props.png"), (0.0, -9.0, 7.0), (0, 0, 0), lens=35)
+    G.delete_tree(pr)
     if want("mouse"):
         specs = {
             "mouse_grey": dict(fur=(0.68, 0.68, 0.74), belly=(0.96, 0.93, 0.9)),
@@ -676,14 +836,14 @@ def main():
     # ---------------- level layout (Godot coordinates: x, y=z_b, z=-y_b)
     C, bis = cheese_center()
     lay = {
-        "table": {"radius": TABLE_R, "floor_y": FLOOR_Z},
+        "table": {"rx": TABLE_RX, "rz": TABLE_RY, "floor_y": FLOOR_Z},
         "plate": {"radius": 1.62, "top_y": 0.05},
         "cheese": {
             "wheel_center": [C.x, -C.y], "R": CHEESE["R"], "H": CHEESE["H"], "y0": CHEESE["z0"],
             # Godot angle theta: dir = (cos t, sin t) in (x, z); theta = -phi
             "theta0": -CHEESE["phi1"], "theta1": -CHEESE["phi0"],
         },
-        "spawn": {"radius": TABLE_R - 0.15},
+        "obstacles": PROP_OBSTACLES,
         "sun": {"dir_from": [-0.45, 0.8, -0.55], "color": [1.0, 0.92, 0.8]},
         "camera": {"target": [0, 0.2, 0.3]},
         "mouse_holes": [[-6.0, FLOOR_Z, -10.28], [5.0, FLOOR_Z, -10.28], [-10.78, FLOOR_Z, 3.0], [10.78, FLOOR_Z, -2.0]],

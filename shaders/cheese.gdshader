@@ -64,6 +64,9 @@ void fragment() {
 	float e = smoothstep(0.0, 0.035, edge);
 	col *= mix(0.8, 1.0, e);
 	ALBEDO = col;
+	EMISSION += col * 0.07;   // a hint of light passing through the paste
+	RIM = 0.35;
+	RIM_TINT = 0.6;
 	ROUGHNESS = rough;
 	SPECULAR = rind > 0.5 ? 0.55 : 0.4;
 }

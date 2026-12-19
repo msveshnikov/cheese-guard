@@ -14,6 +14,7 @@ const KINDS := {
 static var _scenes := {}
 static var _tail_mat: ShaderMaterial
 static var _sil_mat: ShaderMaterial
+static var _fur_mat: StandardMaterial3D
 
 var kind := "grey"
 var k: Dictionary
@@ -78,20 +79,38 @@ func setup(kind_: String, w: Node3D, angle: float, speed_mult: float, m: Node) -
 	if _sil_mat == null:
 		_sil_mat = ShaderMaterial.new()
 		_sil_mat.shader = load("res://shaders/silhouette.gdshader")
-	for n in ["body", "head"]:
+	if _fur_mat == null:
+		_fur_mat = StandardMaterial3D.new()
+		_fur_mat.vertex_color_use_as_albedo = true
+		_fur_mat.roughness = 0.5
+		_fur_mat.metallic_specular = 0.6
+		_fur_mat.rim_enabled = true
+		_fur_mat.rim = 0.65
+		_fur_mat.rim_tint = 0.35
+	for n in ["body", "head", "leg_fl", "leg_fr", "leg_bl", "leg_br"]:
 		var mi: MeshInstance3D = model.find_child(n, true, false)
 		if mi:
-			mi.material_overlay = _sil_mat
+			mi.material_override = _fur_mat
+			if n == "body" or n == "head":
+				mi.material_overlay = _sil_mat
 	hat = model.find_child("hat", true, false)
 	if k.get("helmet", false):
 		_attach("helmet")
 		has_helmet = true
 	if k.get("crown", false):
 		_attach("crown")
-	var r: float = world.table_r
 	var a := angle
-	hop_from = Vector3(cos(a) * (r + 0.45), -0.55, sin(a) * (r + 0.45))
-	hop_to = Vector3(cos(a) * (r - 0.25), 0.005, sin(a) * (r - 0.25))
+	for i in 12:     # don't climb up right into a teapot
+		var tp: Vector3 = world.rim_point(a, -0.3)
+		var clear := true
+		for ob in world.obstacles:
+			if Vector2(tp.x - ob[0], tp.z - ob[1]).length() < ob[2] + radius + 0.2:
+				clear = false
+		if clear:
+			break
+		a += 0.25
+	hop_from = world.rim_point(a, 0.45) + Vector3(0, -0.55, 0)
+	hop_to = world.rim_point(a, -0.3) + Vector3(0, 0.005, 0)
 	position = hop_from
 	target = Vector3.ZERO
 	dir = (Vector3.ZERO - hop_to).normalized()
@@ -185,6 +204,21 @@ func _run(dt: float) -> void:
 		want = (want + side * sin(t_state * 3.2 + zig_phase) * 0.9).normalized()
 	want += push
 	push = Vector3.ZERO
+	# steer around the teapot, cup, jar...
+	for ob in world.obstacles:
+		var c := Vector3(ob[0], 0.0, ob[1])
+		var rel := position - c
+		rel.y = 0.0
+		var dist := rel.length()
+		var rr: float = ob[2] + radius + 0.1
+		if dist < rr + 0.7 and dist > 0.001:
+			var away := rel / dist
+			if want.dot(-away) > -0.2:
+				var tang := Vector3(-away.z, 0.0, away.x)
+				if tang.dot(want) < 0.0:
+					tang = -tang
+				var w := clampf((rr + 0.7 - dist) / 0.7, 0.0, 1.0)
+				want = (want + tang * w * 1.6 + away * w * 0.4).normalized()
 	var wa := atan2(-want.x, -want.z)
 	heading = lerp_angle(heading, wa, clampf(dt * 8.0, 0.0, 1.0))
 	rotation.y = heading
@@ -194,13 +228,30 @@ func _run(dt: float) -> void:
 		_start_eating()
 		return
 	position += step
+	_resolve_obstacles()
 	position.y = world.ground_y(position.x, position.z)
 	phase += dt * speed * 26.0 / sc
 	_animate_run()
 
 
+func _resolve_obstacles() -> void:
+	for ob in world.obstacles:
+		var rel := Vector2(position.x - ob[0], position.z - ob[1])
+		var rr: float = ob[2] + radius * 0.8
+		if rel.length() < rr and rel.length() > 0.001:
+			rel = rel.normalized() * rr
+			position.x = ob[0] + rel.x
+			position.z = ob[1] + rel.y
+	if not world.on_table(position.x, position.z, 0.15):
+		var k := 1.0 / sqrt(pow(position.x / (world.table_rx - 0.15), 2) + pow(position.z / (world.table_rz - 0.15), 2))
+		position.x *= k
+		position.z *= k
+
+
 func _slide(dt: float) -> void:
 	position += push * dt
+	if state != S.HOP:
+		_resolve_obstacles()
 	push = push.move_toward(Vector3.ZERO, dt * 2.0)
 	position.y = world.ground_y(position.x, position.z)
 

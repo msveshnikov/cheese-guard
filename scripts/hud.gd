@@ -361,6 +361,13 @@ func _build_cards() -> void:
 	cards_root.visible = false
 
 
+const CARD_COL := {
+	"big": Color(0.95, 0.45, 0.12), "quick": Color(0.25, 0.65, 0.95),
+	"fresh": Color(0.98, 0.75, 0.1), "trap": Color(0.85, 0.25, 0.25),
+	"shock": Color(0.6, 0.35, 0.95),
+}
+
+
 func show_cards(opts: Array) -> void:
 	for c in cards_box.get_children():
 		c.queue_free()
@@ -374,7 +381,25 @@ func show_cards(opts: Array) -> void:
 		var lvl := ""
 		if o.get("level", 0) > 0:
 			lvl = "\n(" + (Game.t("level") % (o["level"] + 1)) + ")"
-		b.text = Game.t("up_" + o["id"]).to_upper() + "\n\n" + Game.t("up_" + o["id"] + "_d") + lvl
+		var acc: Color = CARD_COL.get(o["id"], Color(0.9, 0.5, 0.1))
+		b.add_theme_stylebox_override("normal", _style(Color(1.0, 0.94, 0.78), acc, 22, 5))
+		b.add_theme_stylebox_override("hover", _style(Color(1, 0.98, 0.88), acc.lightened(0.3), 22, 6))
+		var box := VBoxContainer.new()
+		box.set_anchors_preset(Control.PRESET_FULL_RECT)
+		box.offset_left = 14
+		box.offset_right = -14
+		box.offset_top = 12
+		box.offset_bottom = -12
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.add_theme_constant_override("separation", 8)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var head := _label(Game.t("up_" + o["id"]).to_upper(), 30, acc.lightened(0.15), 9)
+		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var desc := _label(Game.t("up_" + o["id"] + "_d") + lvl, 22, Color(0.32, 0.16, 0.04), 0)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(head)
+		box.add_child(desc)
+		b.add_child(box)
 		var id: String = o["id"]
 		b.pressed.connect(func():
 			Sfx.play("unlock", -4.0)

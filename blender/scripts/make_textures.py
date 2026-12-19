@@ -155,6 +155,37 @@ def plate_rim(n=512):
     return img
 
 
+def rug(n=1024):
+    """Oval rug, uv 0..1 covers the ellipse: deep teal field, cream and red border rings, a medallion."""
+    y, x = np.mgrid[0:n, 0:n] / n
+    dx, dy = (x - 0.5) * 2, (y - 0.5) * 2
+    r = np.sqrt(dx * dx + dy * dy)
+    a = np.arctan2(dy, dx)
+    teal = col("#1f5f6b")
+    img = np.tile(teal, (n, n, 1)).astype(float)
+    def ring(r0, r1, c):
+        nonlocal img
+        m = ((r > r0) & (r < r1))[..., None]
+        img = np.where(m, col(c), img)
+    ring(0.86, 0.97, "#b8352e")
+    ring(0.88, 0.95, "#e9d6a8")
+    zig = 0.915 + 0.02 * np.sign(np.sin(a * 60))
+    m = (np.abs(r - zig) < 0.008)[..., None]
+    img = np.where(m, col("#b8352e"), img)
+    ring(0.78, 0.8, "#e9d6a8")
+    petals = 0.28 + 0.08 * np.cos(a * 8)
+    m = (r < petals)[..., None]
+    img = np.where(m, col("#e0a23a"), img)
+    m = (r < petals * 0.55)[..., None]
+    img = np.where(m, col("#b8352e"), img)
+    dots_m = ((np.sin(a * 24) > 0.9) & (np.abs(r - 0.6) < 0.03))[..., None]
+    img = np.where(dots_m, col("#e9d6a8"), img)
+    img = img * (0.88 + 0.16 * fbm(n, 16, 3, 41))[..., None]
+    fringe = (r > 0.97)
+    img[fringe] = col("#e9d6a8") * 0.9
+    return img
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     save_png(os.path.join(OUT, "gingham.png"), gingham())
@@ -164,6 +195,7 @@ def main():
     save_png(os.path.join(OUT, "wallpaper.png"), wallpaper())
     save_png(os.path.join(OUT, "plaid.png"), plaid())
     save_png(os.path.join(OUT, "plate.png"), plate_rim())
+    save_png(os.path.join(OUT, "rug.png"), rug())
 
 
 if __name__ == "__main__":

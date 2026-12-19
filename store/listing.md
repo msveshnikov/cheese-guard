@@ -38,7 +38,7 @@ Clear a wave to win back some cheese and pick an upgrade: a bigger slipper, a qu
 • Без крови: прихлопнутые мыши становятся плоскими как блин, видят звёздочки и улетают маленькими привидениями
 • Альбомная и портретная ориентация, весёлая музыка, русский и английский
 
-## Release notes 1.2.1
+## Release notes 1.2.2
 <en-US>
 Cheese Guard is on Google Play! Squash the mice, save the Maasdam, climb the online leaderboards.
 </en-US>

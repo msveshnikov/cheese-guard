@@ -38,19 +38,19 @@ Clear a wave to win back some cheese and pick an upgrade: a bigger slipper, a qu
 • Без крови: прихлопнутые мыши становятся плоскими как блин, видят звёздочки и улетают маленькими привидениями
 • Альбомная и портретная ориентация, весёлая музыка, русский и английский
 
-## Release notes 1.2.2
+## Release notes 1.2.3
 <en-US>
-Cheese Guard is on Google Play! Squash the mice, save the Maasdam, climb the online leaderboards.
+The ad for bringing the cheese back is now a proper rewarded ad, and players in Europe can choose how their data is used for ads.
 </en-US>
 <ru-RU>
-«Сырная оборона» теперь в Google Play! Шлёпай мышей, спасай маасдам и поднимайся в онлайн-таблице рекордов.
+Реклама за возвращение сыра теперь в формате с вознаграждением, а игроки из Европы могут выбрать, как их данные используются для рекламы.
 </ru-RU>
 
 ## Store settings
 - App category: Game → Arcade. Tags: Arcade, Casual, Action.
 - Contact email: msveshnikov@gmail.com. Website: https://maxims.top/cheese/
 - Privacy policy: https://maxims.top/cheese/privacy.html (source: store/privacy.html)
-- Ads: yes (AdMob, rewarded-style fullscreen ad, only on request to revive). Advertising ID: yes (play-services-ads adds AD_ID).
+- Ads: yes (AdMob, rewarded ad, only on request to revive; GDPR consent form). Advertising ID: yes (play-services-ads adds AD_ID).
   In-app purchases: none.
 - Target audience: 13+. Content: cartoon slapstick, no blood (mice flatten and float away as ghosts). Users can see each
   other's nicknames in the leaderboards (no chat).

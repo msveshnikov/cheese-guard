@@ -40,6 +40,7 @@ var new_btn: Button
 var leaders_btn: Button
 var ach_btn: Button
 var motion_btn: Button
+var privacy_btn: Button
 var settings_row: HFlowContainer
 var page: Control
 var popup: Control
@@ -332,9 +333,14 @@ func _build_menu() -> void:
 	sound_btn = _button("", 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
 	music_btn = _button("", 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
 	motion_btn = _button("", 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
-	for b in [lang_btn, sound_btn, music_btn, motion_btn]:
+	privacy_btn = _button("", 22, Color(1, 0.9, 0.7), Color(1, 0.95, 0.85))
+	for b in [lang_btn, sound_btn, music_btn, motion_btn, privacy_btn]:
 		b.custom_minimum_size = Vector2(170, 52)
 		row.add_child(b)
+	privacy_btn.pressed.connect(func():
+		Sfx.play("click", -6.0)
+		Ads.show_privacy())
+	Ads.privacy_changed.connect(refresh_texts)
 	motion_btn.pressed.connect(func():
 		Game.cam_motion = not Game.cam_motion
 		Game.save()
@@ -391,6 +397,8 @@ func refresh_texts() -> void:
 	leaders_btn.text = Game.t("leaders")
 	ach_btn.text = Game.t("achievements") + "  %d/%d" % [Game.ach.size(), Game.ACHIEVEMENTS.size()]
 	motion_btn.text = Game.t("motion") % Game.t("motion_on" if Game.cam_motion else "motion_off")
+	privacy_btn.text = Game.t("privacy")
+	privacy_btn.visible = Ads.privacy_required()
 	best_lbl.text = Game.t("best") % [Game.best_score, Game.best_wave]
 	best_lbl.visible = Game.best_score > 0
 	lang_btn.text = Game.t("lang")
@@ -567,8 +575,8 @@ func set_revive_waiting(on: bool) -> void:
 	if revive_btn == null or not is_instance_valid(revive_btn):
 		return
 	revive_btn.disabled = on
-	if on and Ads.available():
-		revive_btn.text = Game.t("revive_wait")
+	if Ads.available():
+		revive_btn.text = Game.t("revive_wait" if on else "revive_ad")
 
 
 func _build_pause() -> void:

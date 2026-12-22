@@ -106,6 +106,7 @@ const TEXT := {
 	"revive_free": ["GET THE CHEESE BACK", "ВЕРНУТЬ СЫР"],
 	"revive_hint": ["A fresh wedge, and you go on from wave %d with your score", "Новый кусок сыра — и дальше с волны %d с теми же очками"],
 	"revive_wait": ["Loading the ad…", "Загружаем рекламу…"],
+	"privacy": ["Ad privacy", "Реклама и данные"],
 	"rank_line": ["Today #%d · all time #%d", "Сегодня №%d · за всё время №%d"],
 	"motion": ["Camera: %s", "Камера: %s"],
 	"motion_on": ["moving", "плавает"],

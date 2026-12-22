@@ -26,4 +26,5 @@ class AdsExport extends EditorExportPlugin:
 		return PackedStringArray(["balls_ads/bin/BallsAds-release.aar"])
 
 	func _get_android_dependencies(_platform: EditorExportPlatform, _debug: bool) -> PackedStringArray:
-		return PackedStringArray(["com.google.android.gms:play-services-ads:23.6.0"])
+		return PackedStringArray(["com.google.android.gms:play-services-ads:23.6.0",
+			"com.google.android.ump:user-messaging-platform:3.0.0"])

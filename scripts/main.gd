@@ -660,7 +660,7 @@ func _on_revive_pressed() -> void:
 	if gs != GS.OVER or _revive_mode() == "":
 		return
 	hud.set_revive_waiting(true)
-	Ads.show_for_reward(revive)
+	Ads.show_for_reward(revive, hud.set_revive_waiting.bind(false))   # closed early: the button is back
 
 
 ## A fresh wedge after the cheese was eaten: the same wave starts again, score and upgrades stay.

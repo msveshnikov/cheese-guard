@@ -51,3 +51,8 @@
 - **1.2.1**: the score is sent after every cleared wave too (`final: false`; the server keeps the best run
   and counts only final ones as games), so a long saved run is on the leaderboard without a game over.
   The offline queue keeps the last 10 entries.
+- **1.2.3: rewarded ads and consent.** The revive uses a rewarded unit ("Revive rewarded") instead of an interstitial,
+  because AdMob has a separate format for rewards. An ad closed early gives nothing and the button comes back; an
+  ad that cannot be loaded or shown still revives. GDPR: Google UMP asks at the start (message "Cheese Guard GDPR" in AdMob,
+  EN + RU, with "Do not consent"), 2 s after the launch because the form has only 10 s to load. Where the law needs it, the
+  menu has an "Ad privacy" button to change the choice. The plugin source is now in `android_plugin/`.

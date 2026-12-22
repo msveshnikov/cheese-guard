@@ -258,6 +258,7 @@ func _run() -> void:
 	await wait(3.0)
 	check(main.gs == main.GS.OVER and main._revive_mode() == "", "second game over: free revive used up")
 	check(main.hud.revive_btn == null, "no revive button the second time")
+	await _check_ad_revive()
 	# --- pages
 	main.to_menu()
 	await wait(0.3)
@@ -278,6 +279,42 @@ func _run() -> void:
 	await shot("10_menu_lang")
 	L("stats " + str(main.stats))
 	_finish()
+
+
+## Rewarded-ad revive with a fake plugin: closed early -> no reward, watched -> revived.
+func _check_ad_revive() -> void:
+	var fake := FakeAds.new()
+	Ads._ads = fake
+	main.hud.show_over(main.score, main.wave, false, main._revive_mode())
+	main.hud.refresh_texts()
+	check(main._revive_mode() == "ad" and main.hud.privacy_btn.visible, "ads: revive for an ad, ad privacy button")
+	main._on_revive_pressed()
+	check(fake.shown == 1 and Ads.is_busy() and main.hud.revive_btn.disabled, "ads: the ad is shown")
+	Ads._on_closed(false)
+	check(main.gs == main.GS.OVER and not Ads.is_busy() and not main.hud.revive_btn.disabled
+		and main.hud.revive_btn.text == Game.t("revive_ad"), "ads: closed early, no revive, can try again")
+	main._on_revive_pressed()
+	Ads._on_closed(true)
+	check(fake.shown == 2 and main.gs == main.GS.PLAY and not Ads.is_busy(), "ads: watched, revived")
+	Ads._ads = null
+	main.hud.refresh_texts()
+
+
+class FakeAds extends RefCounted:
+	var shown := 0
+
+	func isReady() -> bool:
+		return true
+
+	func loadAd() -> void:
+		pass
+
+	func show() -> bool:
+		shown += 1
+		return true
+
+	func isPrivacyOptionsRequired() -> bool:
+		return true
 
 
 func _finish() -> void:

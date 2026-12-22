@@ -1,0 +1,20 @@
+// Godot Android plugin (v2) of Cheese Guard: AdMob rewarded ads + Google UMP consent (GDPR).
+// Build: cd android_plugin && ./gradlew.bat --offline assembleRelease, then copy
+// build/outputs/aar/BallsAds-release.aar to addons/balls_ads/bin/
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:8.6.1' }
+}
+apply plugin: 'com.android.library'
+android {
+    namespace 'com.maxsoft.ballsads'
+    compileSdk 36
+    buildToolsVersion '36.1.0'
+    defaultConfig { minSdk 24 }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    compileOnly files('../android/build/libs/release/godot-lib.template_release.aar')
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
+    implementation 'com.google.android.ump:user-messaging-platform:3.0.0'
+}

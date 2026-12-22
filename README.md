@@ -169,7 +169,7 @@ Godot builds the scene at runtime from those (`scripts/world.gd`); `scenes/main.
 | `scripts/fx.gd` | stars, puffs, ghosts, crumbs, dust rings, floating text |
 | `scripts/hud.gd` | all UI in code: HUD, menu, cards, game over with revive, leaderboard and achievement pages, toasts |
 | `scripts/net.gd` (autoload) | leaderboard client (same protocol as Balls): hello/key/name, scores, top lists, achievements |
-| `scripts/ads.gd` (autoload) | AdMob fullscreen ad for the revive, Android only (plugin `addons/balls_ads`) |
+| `scripts/ads.gd` (autoload) | AdMob rewarded ad for the revive and GDPR consent, Android only (plugin `addons/balls_ads`) |
 | `server/server.js` | leaderboard + achievements server, Node 22, no dependencies, SQLite (`node:sqlite`) |
 | `scripts/autotest.gd` | self-test with screenshots |
 
@@ -198,7 +198,10 @@ The Android preset uses the gradle build (the AdMob plugin needs it). The templa
 `tools/setup_android_build.sh` unpacks it into `android/build` and patches it for this aarch64 server
 (Debian `aapt2`, build-tools 36.1.0, compile/target SDK 34 because Debian aapt2 cannot read android-35/36).
 For Google Play build on a regular PC with SDK 36.
-The ad plugin is the Balls one (`addons/balls_ads`), with Cheese Guard's own AdMob app id patched into its AAR manifest and its own interstitial unit, see `scripts/ads.gd`.
+The ad plugin (`addons/balls_ads`, source in `android_plugin/`) started as the Balls one and is now Cheese Guard's own:
+rewarded ads and the Google UMP consent form. The AdMob app id is in its `AndroidManifest.xml`, the ad unit in
+`scripts/ads.gd`. Do not copy the Balls AAR over it. Rebuild: `cd android_plugin && ./gradlew.bat assembleRelease`, then
+copy `build/outputs/aar/BallsAds-release.aar` to `addons/balls_ads/bin/`.
 
 ## Build & deploy
 
